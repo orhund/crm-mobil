@@ -141,6 +141,7 @@
   <div class="sekmeler">
     <button id="sekme-firsat" class="aktif" onclick="sekme('firsat')">Fırsatlar</button>
     <button id="sekme-firma" onclick="sekme('firma')">Firmalar</button>
+    <button id="sekme-kisi" onclick="sekme('kisi')">Kişiler</button>
     <button id="sekme-teklif" onclick="sekme('teklif')">Teklif</button>
     <button id="sekme-urun" onclick="sekme('urun')">Ürünler</button>
     <button id="sekme-ekip" class="gizli" onclick="sekme('ekip')">Ekip</button>
@@ -181,6 +182,14 @@
     <div class="kucuk" id="firmaAciklama" style="padding:6px 2px 0"></div>
     <div id="firmaListe" class="liste uzun"></div>
     <div id="firmaMesaj"></div>
+  </section>
+
+  <!-- ================= KİŞİLER ================= -->
+  <section id="kisi" class="gizli">
+    <div class="ara" style="margin-top:8px"><input id="kisiAra" type="search" placeholder="Ad, firma, görev, telefon ya da e-posta…" autocomplete="off" oninput="kisiListesi()"></div>
+    <div class="kucuk" id="kisiAciklama" style="padding:6px 2px 0"></div>
+    <div id="kisiListe" class="kart" style="margin-top:6px"></div>
+    <div id="kisiMesaj"></div>
   </section>
 
   <!-- ================= TEKLİF ================= -->
@@ -276,6 +285,7 @@
 
 <div class="alt" id="alt-firsat"><button class="btn ana" onclick="yeniFirsatAc()">+ Yeni fırsat</button></div>
 <div class="alt gizli" id="alt-firma"><button class="btn ana" onclick="yeniFirmaAc()">+ Yeni firma</button></div>
+<div class="alt gizli" id="alt-kisi" style="display:none"></div>
 <div class="alt gizli" id="alt-teklif">
   <button class="btn ikincil" onclick="hesapla()">Hesapla</button>
   <button class="btn ana" id="btnOlustur" onclick="olustur()">Teklifi oluştur</button>
@@ -470,7 +480,9 @@
   var V = null;   // başlangıç verisi
   var durum = { sekme: 'firsat', filtre: 'takip', mod: 'firsat', firsat: null, firma: null, sepet: [], indirimTipi: 'yuzde', detay: null };
   var MAKS = 7;
-  var MESAJ_KUTUSU = { firsat: 'firsatMesaj', firma: 'firmaMesaj', teklif: 'teklifMesaj', urun: 'urunMesaj', ekip: 'ekipMesaj' };
+  var MESAJ_KUTUSU = { firsat: 'firsatMesaj', firma: 'firmaMesaj', kisi: 'kisiMesaj', teklif: 'teklifMesaj', urun: 'urunMesaj', ekip: 'ekipMesaj' };
+  // Ekip yönetimi yalnızca geniş ekranda (bilgisayar) gösterilir; telefonda gizlidir.
+  function genisEkran() { return window.matchMedia('(min-width: 700px)').matches; }
   var FIRMA_TIPLERI = ['Zayıf Aday', 'Aday Müşteri', 'Potansiyel Müşteri', 'Müşteri', 'Tedarikçi', 'Partner', 'Rakip'];
 
   function $(id) { return document.getElementById(id); }
@@ -542,7 +554,7 @@
     V = v;
     var k = v.kullanici, L = v.listeler || {};
     $('kim').textContent = k.ad + (k.yonetici ? ' · yönetici' : '');
-    $('sekme-ekip').classList.toggle('gizli', !k.yonetici);
+    $('sekme-ekip').classList.toggle('gizli', !(k.yonetici && genisEkran()));
     // Teklif
     var yetkililer = k.yonetici ? (v.personel || []) : [k.ad];
     secenekDoldur('yetkili', yetkililer, k.ad);
@@ -565,13 +577,13 @@
     secenekDoldur('fgTip', L['Görüşme Tipi'], null, '— Seçiniz —');
     secenekDoldur('fgKonu', L['Konu'], null, '—');
     secenekDoldur('nfTip', FIRMA_TIPLERI, null, '—');
-    filtre(durum.filtre); musteriListele(); urunTablosu(); firmaListesi();
+    filtre(durum.filtre); musteriListele(); urunTablosu(); firmaListesi(); kisiListesi();
     ozetYukle();
   }
 
   function sekme(ad) {
     durum.sekme = ad;
-    ['firsat', 'firma', 'teklif', 'urun', 'ekip'].forEach(function (s) {
+    ['firsat', 'firma', 'kisi', 'teklif', 'urun', 'ekip'].forEach(function (s) {
       $(s).classList.toggle('gizli', s !== ad);
       $('alt-' + s).classList.toggle('gizli', s !== ad);
       $('sekme-' + s).classList.toggle('aktif', s === ad);
@@ -844,6 +856,30 @@
     var i = V.firmalar.indexOf(durum.firmaDetay);
     paneliKapat('firmaDetay'); sekme('teklif'); firmaSec(i);
   }
+  // ================= Kişiler =================
+  function kisiListesi() {
+    if (!V) return;
+    var q = $('kisiAra').value.trim(), l;
+    if (q) {
+      l = V.kisiler.filter(function (k) { return eslesir([k.ad, k.firma, k.gorev, k.tel, k.eposta].join(' '), q); }).slice(0, 80);
+      $('kisiAciklama').textContent = l.length + ' sonuç';
+    } else {
+      l = V.kisiler.slice(-30).reverse();
+      $('kisiAciklama').textContent = 'Toplam ' + V.kisiler.length + ' kişi. Son eklenenler gösteriliyor; aramak için yazın.';
+    }
+    $('kisiListe').innerHTML = l.length ? l.map(function (k) {
+      return '<div class="kisi ilet"><div onclick="kisidenFirmaya(' + V.kisiler.indexOf(k) + ')"><b>' + esc(k.ad) + '</b>' +
+        (k.gorev ? ' <span class="kucuk">· ' + esc(k.gorev) + '</span>' : '') +
+        '<div class="kucuk">' + esc(k.firma) + '</div></div>' +
+        '<div class="kucuk" style="flex:0 0 auto;text-align:right">' + [telLink(k.tel), mailLink(k.eposta)].filter(Boolean).join('<br>') + '</div></div>';
+    }).join('') : '<div class="kucuk" style="padding:12px 0">Kişi bulunamadı.</div>';
+  }
+  function kisidenFirmaya(i) {
+    var k = V.kisiler[i];
+    var fi = V.firmalar.findIndex(function (f) { return (k.firmaId && f.id === k.firmaId) || f.ad === k.firma; });
+    if (fi >= 0) firmaAc(fi); else firmaAcAdla(k.firma);
+  }
+
   // Yeni firma
   function yeniFirmaAc() {
     ['nfAd', 'nfSehir', 'nfTel', 'nfEposta', 'nfAdres'].forEach(function (id) { $(id).value = ''; });
