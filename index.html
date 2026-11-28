@@ -194,6 +194,26 @@
 
   <!-- ================= TEKLİF ================= -->
   <section id="teklif" class="gizli">
+    <div class="seg genis" style="margin-top:8px">
+      <button id="tm-liste" class="aktif" onclick="teklifModu('liste')">Teklifler</button>
+      <button id="tm-yeni" onclick="teklifModu('yeni')">Yeni teklif</button>
+    </div>
+
+    <div id="teklifListeAlani">
+      <div class="ara" style="margin-top:8px"><input id="teklifAra" type="search" placeholder="Firma, teklif kodu, ürün ya da kişi…" autocomplete="off" oninput="teklifListesi()"></div>
+      <div class="seg genis" style="margin-top:8px">
+        <button id="td-tumu" class="aktif" onclick="teklifDurumFiltre('tumu')">Tümü</button>
+        <button id="td-verildi" onclick="teklifDurumFiltre('verildi')">Verildi</button>
+        <button id="td-kabul" onclick="teklifDurumFiltre('kabul')">Kabul</button>
+        <button id="td-red" onclick="teklifDurumFiltre('red')">Red</button>
+        <button id="td-online" onclick="teklifDurumFiltre('online')">Online</button>
+      </div>
+      <div class="kucuk" id="teklifAciklama" style="padding:6px 2px 0"></div>
+      <div id="teklifListe" class="liste uzun"></div>
+      <div id="teklifListeMesaj"></div>
+    </div>
+
+    <div id="teklifYeniAlani" class="gizli">
     <div class="bolum">Müşteri</div>
     <div id="musteriSecili" class="secili gizli">
       <div><b id="musteriBaslik"></b><span class="kucuk" id="musteriAlt"></span></div>
@@ -239,6 +259,7 @@
       <a id="pdfLink" class="pdf ikincil gizli" target="_blank" rel="noopener">Drive'da aç</a>
     </div>
     <div id="teklifMesaj"></div>
+    </div><!-- /teklifYeniAlani -->
   </section>
 
   <!-- ================= ÜRÜNLER ================= -->
@@ -287,8 +308,9 @@
 <div class="alt gizli" id="alt-firma"><button class="btn ana" onclick="yeniFirmaAc()">+ Yeni firma</button></div>
 <div class="alt gizli" id="alt-kisi" style="display:none"></div>
 <div class="alt gizli" id="alt-teklif">
-  <button class="btn ikincil" onclick="hesapla()">Hesapla</button>
-  <button class="btn ana" id="btnOlustur" onclick="olustur()">Teklifi oluştur</button>
+  <button class="btn ana" id="btnYeniTeklif" onclick="teklifModu('yeni')">+ Yeni teklif</button>
+  <button class="btn ikincil gizli" id="btnHesapla" onclick="hesapla()">Hesapla</button>
+  <button class="btn ana gizli" id="btnOlustur" onclick="olustur()">Teklifi oluştur</button>
 </div>
 <div class="alt gizli" id="alt-urun"><button class="btn ana" onclick="urunKaydet()">Ürünü kaydet</button></div>
 <div class="alt gizli" id="alt-ekip"><button class="btn ana" onclick="kullaniciEkle()">Kullanıcıyı ekle</button></div>
@@ -314,6 +336,9 @@
   </div>
   <button class="btn ana blok" onclick="firsatKaydet()">Kaydet</button>
   <button class="btn ikincil blok" onclick="teklifHazirla()">Bu fırsat için teklif hazırla</button>
+
+  <div class="bolum">Teklifler</div>
+  <div class="liste uzun" id="dTeklifler" style="margin-top:0"></div>
 
   <div class="bolum">Görüşme ekle</div>
   <div class="kart">
@@ -417,6 +442,9 @@
   <div class="liste uzun" id="fdFirsatlar" style="margin-top:0"></div>
   <div class="kucuk gizli" id="fdFirsatYok" style="padding:6px 2px">Bu firmaya ait fırsat yok.</div>
 
+  <div class="bolum">Teklifler</div>
+  <div class="liste uzun" id="fdTeklifler" style="margin-top:0"></div>
+
   <div class="bolum">Görüşme ekle</div>
   <div class="kart">
     <div class="satir"><label>Tarih</label><input id="fgTarih" type="date"></div>
@@ -449,9 +477,7 @@
     <div class="satir"><label>Yetki düzeyi</label><select id="kdYetki"><option value="">—</option><option>Ana Yetkili</option></select></div>
   </div>
   <datalist id="firmaAdlari"></datalist>
-  <button class="btn ikincil blok" id="kdDuzenleBtn" onclick="kisiKartDuzenle(true)">Bilgileri düzenle</button>
-  <button class="btn tehlike blok" id="kdAyrildiBtn" onclick="kisiAyrildi()">Firmadan ayrıldı</button>
-  <div id="kdFormButon" class="gizli" style="display:flex;gap:10px">
+  <button class="btn ikincil blok" id="kdDuzenleBtn" onclick="kisiKartDuzenle(true)">Bilgileri düzenle</button>  <div id="kdFormButon" class="gizli" style="display:flex;gap:10px">
     <button class="btn ikincil blok" onclick="kisiKartDuzenle(false)">Vazgeç</button>
     <button class="btn ana blok" onclick="kisiKartKaydet()">Kaydet</button>
   </div>
@@ -473,6 +499,32 @@
 
   <div class="bolum">Bu kişiyle son görüşmeler</div>
   <div class="kart" id="kdGorusmeler"></div>
+</div>
+
+<!-- ================= TEKLİF DETAYI ================= -->
+<div id="teklifDetay" class="panel gizli" style="z-index:22">
+  <div class="panel-baslik"><button class="bag" onclick="paneliKapat('teklifDetay')">‹ Geri</button><h2 id="tkFirma"></h2></div>
+  <div class="kucuk" id="tkAlt"></div>
+
+  <div class="bolum">Teklif</div>
+  <div class="kart" id="tkBilgi"></div>
+
+  <div class="bolum">Ürünler</div>
+  <div class="kart" id="tkUrunler"></div>
+
+  <button class="pdf" id="tkPdfBtn" onclick="teklifPdfPaylas()">PDF'i paylaş / kaydet</button>
+
+  <div class="bolum">Durum</div>
+  <div class="kart">
+    <div class="satir"><label>Teklif durumu</label><select id="tkDurum"></select></div>
+  </div>
+  <button class="btn ana blok" onclick="teklifDurumKaydet()">Durumu kaydet</button>
+  <div id="tkMesaj"></div>
+
+  <div style="display:flex;gap:10px">
+    <button class="btn ikincil blok" id="tkFirsatBtn" onclick="tekliftenFirsata()">Fırsatı aç</button>
+    <button class="btn ikincil blok" onclick="tekliftenFirmaya()">Firma kartı</button>
+  </div>
 </div>
 
 <!-- ================= YENİ FİRMA ================= -->
@@ -536,6 +588,7 @@
   function yukle(acik, yazi) { $('yukleniyorYazi').textContent = yazi || 'Yükleniyor…'; $('yukleniyor').classList.toggle('acik', acik); }
   function mesaj(kutu, tur, metin) { $(kutu).innerHTML = metin ? '<div class="mesaj ' + tur + '">' + esc(metin) + '</div>' : ''; }
   function aktifMesajKutusu() {
+    if (!$('teklifDetay').classList.contains('gizli')) return 'tkMesaj';
     if (!$('yeniFirma').classList.contains('gizli')) return 'nfMesaj';
     if (!$('detay').classList.contains('gizli')) return 'detayMesaj';
     if (!$('yeniFirsat').classList.contains('gizli')) return 'yfMesaj';
@@ -568,7 +621,7 @@
 
   // ================= Eşleştirme =================
   function eslestirmeGoster(hata) {
-    ['uygulama', 'detay', 'yeniFirsat', 'firmaDetay', 'kisiDetay', 'yeniFirma'].forEach(function (id) { $(id).classList.add('gizli'); });
+    ['uygulama', 'detay', 'yeniFirsat', 'firmaDetay', 'kisiDetay', 'yeniFirma', 'teklifDetay'].forEach(function (id) { $(id).classList.add('gizli'); });
     $('eslestir').classList.remove('gizli');
     mesaj('eslestirMesaj', 'hata', hata || '');
   }
@@ -636,6 +689,7 @@
       $('sekme-' + s).classList.toggle('aktif', s === ad);
     });
     if (ad === 'ekip') ekipYukle();
+    if (ad === 'teklif') teklifModu(durum.teklifMod || 'liste');
     window.scrollTo(0, 0);
   }
   function paneliKapat(id) { $(id).classList.add('gizli'); }
@@ -720,6 +774,7 @@
     $('gTarih').value = bugunIso(); $('gTip').value = ''; $('gNot').value = ''; mesaj('detayMesaj');
     $('detay').classList.remove('gizli'); $('detay').scrollTop = 0;
     gorusmeleriYukle(f.firma);
+    teklifleriCiz('dTeklifler', function (t) { return t.firsatId === f.id; });
   }
   function trIso(s) { var m = String(s || '').match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : ''; }
   function gorusmeleriCiz(l, hedef) {
@@ -760,7 +815,7 @@
   }
   function teklifHazirla() {
     var f = durum.detay;
-    paneliKapat('detay'); sekme('teklif'); firsatSec(f.id);
+    paneliKapat('detay'); durum.teklifMod = 'yeni'; sekme('teklif'); firsatSec(f.id);
   }
 
   function firmayaGit() { var ad = durum.detay.firma; paneliKapat('detay'); firmaAcAdla(ad); }
@@ -799,6 +854,7 @@
     firmaBilgiCiz(); firmaDuzenle(false); kisiFormKapat(); kisilerCiz(); firmaFirsatlariCiz();
     $('fgTarih').value = bugunIso(); $('fgTip').value = ''; $('fgKonu').value = ''; $('fgNot').value = ''; mesaj('fdMesaj');
     $('firmaDetay').classList.remove('gizli'); $('firmaDetay').scrollTop = 0;
+    teklifleriCiz('fdTeklifler', function (t) { return t.firma === f.ad; });
     $('fdGorusmeler').innerHTML = '<div class="kucuk" style="padding:12px 0">Yükleniyor…</div>';
     api('gorusmeler', { firma: f.ad }).then(function (l) { gorusmeleriCiz(l, 'fdGorusmeler'); })
       .catch(function () { $('fdGorusmeler').innerHTML = '<div class="kucuk" style="padding:12px 0">Görüşmeler yüklenemedi.</div>'; });
@@ -901,7 +957,7 @@
   }
   function firmadanTeklif() {
     var i = V.firmalar.indexOf(durum.firmaDetay);
-    paneliKapat('firmaDetay'); sekme('teklif'); firmaSec(i);
+    paneliKapat('firmaDetay'); durum.teklifMod = 'yeni'; sekme('teklif'); firmaSec(i);
   }
   // ================= Kişiler =================
   function kisiListesi() {
@@ -954,10 +1010,7 @@
     var k = durum.kisiDetay;
     if (ac && !k.satir) { mesaj('kdMesaj', 'hata', 'Bu kişi henüz kaydedilmemiş; listeyi yenileyip tekrar deneyin.'); return; }
     $('kdBilgi').classList.toggle('gizli', ac); $('kdForm').classList.toggle('gizli', !ac);
-    $('kdFormButon').classList.toggle('gizli', !ac); $('kdDuzenleBtn').classList.toggle('gizli', ac);
-    $('kdAyrildiBtn').classList.toggle('gizli', ac || k.firma === AYRILANLAR);
-    $('kdAyrildiBtn').textContent = 'Firmadan ayrıldı';
-    if (ac) {
+    $('kdFormButon').classList.toggle('gizli', !ac); $('kdDuzenleBtn').classList.toggle('gizli', ac);    if (ac) {
       if (!$('firmaAdlari').options.length) $('firmaAdlari').innerHTML = V.firmalar.map(function (f) { return '<option value="' + esc(f.ad) + '">'; }).join('');
       $('kdAdInput').value = k.ad || ''; $('kdFirma').value = k.firma || ''; $('kdGorev').value = k.gorev || '';
       $('kdTel').value = k.tel || ''; $('kdEposta').value = k.eposta || ''; $('kdYetki').value = k.yetki || '';
@@ -1003,32 +1056,6 @@
         mesaj('kdMesaj', 'ok', 'Görüşme kaydedildi.');
       });
   }
-  // Firmasından ayrılan kişi "Ayrılanlar" firmasına taşınır (geçmiş kayıtlar eski firmada kalır).
-  var AYRILANLAR = 'Ayrılanlar', ayrildiOnay = null;
-  function kisiAyrildi() {
-    var k = durum.kisiDetay, b = $('kdAyrildiBtn');
-    if (!ayrildiOnay) {
-      b.textContent = 'Emin misiniz? Tekrar dokunun';
-      ayrildiOnay = setTimeout(function () { ayrildiOnay = null; b.textContent = 'Firmadan ayrıldı'; }, 4000);
-      return;
-    }
-    clearTimeout(ayrildiOnay); ayrildiOnay = null; b.textContent = 'Firmadan ayrıldı';
-    var eskiFirma = k.firma;
-    var firmaHazir = V.firmalar.some(function (f) { return f.ad === AYRILANLAR; }) ? Promise.resolve() :
-      api('firmaEkle', { ad: AYRILANLAR, aciklama: 'Çalıştığı firmadan ayrılan kişiler' }).then(function (f) { V.firmalar.push(f); });
-    yukle(true, 'Kaydediliyor…');
-    firmaHazir.then(function () {
-      return api('kisiGuncelle', { satir: k.satir, eskiAd: k.ad, ad: k.ad, firma: AYRILANLAR, gorev: k.gorev || '', tel: k.tel || '', eposta: k.eposta || '', yetki: k.yetki || '' });
-    }).then(function (y) {
-      yukle(false);
-      Object.keys(y).forEach(function (a) { k[a] = y[a]; });
-      $('kdAlt').textContent = [k.gorev, k.firma].filter(Boolean).join(' · ');
-      kisiBilgiCiz(); kisiKartDuzenle(false); kisiListesi();
-      if (durum.firmaDetay && !$('firmaDetay').classList.contains('gizli')) kisilerCiz();
-      mesaj('kdMesaj', 'ok', k.ad + ' "Ayrılanlar"a taşındı. ' + eskiFirma + ' ile geçmiş görüşme, fırsat ve teklif kayıtları olduğu gibi duruyor. Yeni bir firmaya geçerse "Bilgileri düzenle"den firmasını değiştirebilirsiniz.');
-    }).catch(function (e) { yukle(false); mesaj('kdMesaj', 'hata', e.message || e); });
-  }
-
   function kisidenFirmaKarti() {
     var i = V.kisiler.indexOf(durum.kisiDetay);
     paneliKapat('kisiDetay'); kisidenFirmaya(i);
@@ -1105,6 +1132,102 @@
       mesaj('detayMesaj', 'ok', 'Fırsat oluşturuldu: ' + f.id);
     }).catch(function (e) { yukle(false); mesaj('yfMesaj', 'hata', e.message || e); });
   }
+
+  // ================= Mevcut teklifler =================
+  var TEKLIF_DURUMLARI = ['Teklif Verildi', 'Kabul edildi', 'Reddedildi', 'Online Talep'];
+  var teklifYukleniyor = null;
+  function teklifleriYukle() {
+    if (V.teklifler) return Promise.resolve(V.teklifler);
+    if (!teklifYukleniyor) teklifYukleniyor = api('teklifler').then(function (l) { V.teklifler = l; teklifYukleniyor = null; return l; })
+      .catch(function (e) { teklifYukleniyor = null; throw e; });
+    return teklifYukleniyor;
+  }
+  function teklifModu(m) {
+    durum.teklifMod = m;
+    $('tm-liste').classList.toggle('aktif', m === 'liste'); $('tm-yeni').classList.toggle('aktif', m === 'yeni');
+    $('teklifListeAlani').classList.toggle('gizli', m !== 'liste'); $('teklifYeniAlani').classList.toggle('gizli', m !== 'yeni');
+    $('btnYeniTeklif').classList.toggle('gizli', m !== 'liste');
+    $('btnHesapla').classList.toggle('gizli', m !== 'yeni'); $('btnOlustur').classList.toggle('gizli', m !== 'yeni');
+    if (m === 'liste') teklifListesi();
+    window.scrollTo(0, 0);
+  }
+  function durumGrubu(d) {
+    d = kucuk(d);
+    if (d.indexOf('kabul') >= 0) return 'kabul';
+    if (d.indexOf('red') >= 0) return 'red';
+    if (d.indexOf('online') >= 0) return 'online';
+    return 'verildi';
+  }
+  function teklifRozeti(t) {
+    var g = durumGrubu(t.durum), cls = { kabul: 'kazanildi', red: 'kaybedildi', online: 'online', verildi: '' }[g];
+    return '<span class="rozet ' + cls + '">' + esc(t.durum || 'Teklif Verildi') + '</span>';
+  }
+  function teklifOgesi(t) {
+    return '<div class="oge" onclick="teklifAc(' + t.satir + ')"><div><b>' + esc(t.firma) + '</b><small>' +
+      esc(t.kod) + ' · ' + esc(t.tarih) + '<br>' + esc(t.konu) + ' · ' + esc(t.fiyat) + ' ' + esc(t.kur) +
+      (V.kullanici.yonetici ? ' · ' + esc(t.yetkili) : '') + '</small></div>' + teklifRozeti(t) + '</div>';
+  }
+  function teklifDurumFiltre(f) {
+    durum.teklifFiltre = f;
+    ['tumu', 'verildi', 'kabul', 'red', 'online'].forEach(function (x) { $('td-' + x).classList.toggle('aktif', x === f); });
+    teklifListesi();
+  }
+  function teklifListesi() {
+    if (!V) return;
+    if (!V.teklifler) {
+      $('teklifAciklama').textContent = 'Teklifler yükleniyor…';
+      teklifleriYukle().then(teklifListesi).catch(function (e) { mesaj('teklifListeMesaj', 'hata', e.message || e); });
+      return;
+    }
+    var q = $('teklifAra').value.trim(), f = durum.teklifFiltre || 'tumu';
+    var l = V.teklifler.filter(function (t) {
+      return (f === 'tumu' || durumGrubu(t.durum) === f) && (!q || eslesir([t.firma, t.kod, t.urunler, t.kisi, t.konu, t.firsatId].join(' '), q));
+    });
+    $('teklifAciklama').textContent = l.length + ' teklif' + (l.length > 100 ? ' · ilk 100 gösteriliyor, aramayla daraltın' : '');
+    $('teklifListe').innerHTML = l.slice(0, 100).map(teklifOgesi).join('');
+  }
+  function teklifleriCiz(hedef, suzgec) {
+    $(hedef).innerHTML = '<div class="kucuk" style="padding:12px 14px">Yükleniyor…</div>';
+    teklifleriYukle().then(function (l) {
+      var s = l.filter(suzgec);
+      $(hedef).innerHTML = s.length ? s.map(teklifOgesi).join('') : '<div class="kucuk" style="padding:12px 14px">Teklif yok.</div>';
+    }).catch(function () { $(hedef).innerHTML = '<div class="kucuk" style="padding:12px 14px">Teklifler yüklenemedi.</div>'; });
+  }
+  function teklifAc(satir) {
+    var t = (V.teklifler || []).filter(function (x) { return x.satir === satir; })[0]; if (!t) return;
+    durum.teklifDetay = t;
+    $('tkFirma').textContent = t.firma;
+    $('tkAlt').textContent = t.kod + ' · ' + t.tarih;
+    var satirH = function (et, deger) { return deger ? '<div class="toplam"><span class="kucuk">' + et + '</span><span style="text-align:right">' + deger + '</span></div>' : ''; };
+    $('tkBilgi').innerHTML = satirH('Konu', esc(t.konu)) + satirH('Tutar', esc(t.fiyat) + ' ' + esc(t.kur)) + satirH('TL karşılık', t.tl ? esc(t.tl) + ' ₺' : '') +
+      satirH('İlgili kişi', esc(t.kisi)) + satirH('Satış yetkilisi', esc(t.yetkili)) + satirH('Fırsat', esc(t.firsatId)) + satirH('Oluşturan', esc(t.olusturan));
+    var urunler = String(t.urunler || '').split(/\n|,(?=\S)/).map(function (u) { return u.trim(); }).filter(Boolean);
+    $('tkUrunler').innerHTML = urunler.length ? urunler.map(function (u) { return '<div class="toplam"><span>' + esc(u) + '</span></div>'; }).join('') : '<div class="kucuk" style="padding:12px 0">Ürün bilgisi yok.</div>';
+    secenekDoldur('tkDurum', TEKLIF_DURUMLARI, t.durum || 'Teklif Verildi'); $('tkDurum').value = t.durum || 'Teklif Verildi';
+    $('tkPdfBtn').classList.toggle('gizli', !t.pdf); $('tkPdfBtn').textContent = "PDF'i paylaş / kaydet";
+    $('tkFirsatBtn').classList.toggle('gizli', !t.firsatId || !firsatBul(t.firsatId));
+    tkPdf = null; mesaj('tkMesaj');
+    $('teklifDetay').classList.remove('gizli'); $('teklifDetay').scrollTop = 0;
+  }
+  // PDF önce indirilir, sonra ikinci dokunuşta paylaşılır (iOS paylaşımı dokunuşla başlamalı).
+  var tkPdf = null;
+  function teklifPdfPaylas() {
+    var t = durum.teklifDetay;
+    if (tkPdf && tkPdf.satir === t.satir) { sonPdf = { base64: tkPdf.base64, ad: tkPdf.ad }; pdfPaylas(); return; }
+    cagir('teklifPdf', { satir: t.satir, kod: t.kod }, 'PDF hazırlanıyor…', function (r) {
+      tkPdf = { satir: t.satir, base64: r.base64, ad: r.ad };
+      $('tkPdfBtn').textContent = 'PDF hazır · Paylaşmak için dokunun';
+    });
+  }
+  function teklifDurumKaydet() {
+    var t = durum.teklifDetay;
+    cagir('teklifDurum', { satir: t.satir, kod: t.kod, durum: $('tkDurum').value }, 'Kaydediliyor…', function (y) {
+      Object.keys(y).forEach(function (a) { t[a] = y[a]; });
+      teklifListesi(); mesaj('tkMesaj', 'ok', 'Teklif durumu "' + t.durum + '" olarak kaydedildi.');
+    });
+  }
+  function tekliftenFirsata() { var id = durum.teklifDetay.firsatId; paneliKapat('teklifDetay'); detayAc(id); }
+  function tekliftenFirmaya() { var ad = durum.teklifDetay.firma; paneliKapat('teklifDetay'); firmaAcAdla(ad); }
 
   // ================= Teklif =================
   function musteriModu(m) {
@@ -1233,7 +1356,7 @@
     onayBekliyor = false; clearTimeout(onayZamanlayici); b.textContent = 'Teklifi oluştur';
     var gonder = istek();
     cagir('olustur', gonder, 'Teklif oluşturuluyor…', function (r) {
-      sonucGoster(r); ozetYukle();
+      sonucGoster(r); ozetYukle(); V.teklifler = null;   // liste bir sonraki açılışta yenilenir
       mesaj('teklifMesaj', 'ok', 'Teklif oluşturuldu ve Teklifler sayfasına kaydedildi.' + (gonder.kendimeGonder ? ' PDF e-postanıza gönderildi.' : ''));
     });
   }
