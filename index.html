@@ -450,6 +450,7 @@
   </div>
   <datalist id="firmaAdlari"></datalist>
   <button class="btn ikincil blok" id="kdDuzenleBtn" onclick="kisiKartDuzenle(true)">Bilgileri düzenle</button>
+  <button class="btn tehlike blok" id="kdAyrildiBtn" onclick="kisiAyrildi()">Firmadan ayrıldı</button>
   <div id="kdFormButon" class="gizli" style="display:flex;gap:10px">
     <button class="btn ikincil blok" onclick="kisiKartDuzenle(false)">Vazgeç</button>
     <button class="btn ana blok" onclick="kisiKartKaydet()">Kaydet</button>
@@ -954,6 +955,8 @@
     if (ac && !k.satir) { mesaj('kdMesaj', 'hata', 'Bu kişi henüz kaydedilmemiş; listeyi yenileyip tekrar deneyin.'); return; }
     $('kdBilgi').classList.toggle('gizli', ac); $('kdForm').classList.toggle('gizli', !ac);
     $('kdFormButon').classList.toggle('gizli', !ac); $('kdDuzenleBtn').classList.toggle('gizli', ac);
+    $('kdAyrildiBtn').classList.toggle('gizli', ac || k.firma === AYRILANLAR);
+    $('kdAyrildiBtn').textContent = 'Firmadan ayrıldı';
     if (ac) {
       if (!$('firmaAdlari').options.length) $('firmaAdlari').innerHTML = V.firmalar.map(function (f) { return '<option value="' + esc(f.ad) + '">'; }).join('');
       $('kdAdInput').value = k.ad || ''; $('kdFirma').value = k.firma || ''; $('kdGorev').value = k.gorev || '';
@@ -1000,6 +1003,32 @@
         mesaj('kdMesaj', 'ok', 'Görüşme kaydedildi.');
       });
   }
+  // Firmasından ayrılan kişi "Ayrılanlar" firmasına taşınır (geçmiş kayıtlar eski firmada kalır).
+  var AYRILANLAR = 'Ayrılanlar', ayrildiOnay = null;
+  function kisiAyrildi() {
+    var k = durum.kisiDetay, b = $('kdAyrildiBtn');
+    if (!ayrildiOnay) {
+      b.textContent = 'Emin misiniz? Tekrar dokunun';
+      ayrildiOnay = setTimeout(function () { ayrildiOnay = null; b.textContent = 'Firmadan ayrıldı'; }, 4000);
+      return;
+    }
+    clearTimeout(ayrildiOnay); ayrildiOnay = null; b.textContent = 'Firmadan ayrıldı';
+    var eskiFirma = k.firma;
+    var firmaHazir = V.firmalar.some(function (f) { return f.ad === AYRILANLAR; }) ? Promise.resolve() :
+      api('firmaEkle', { ad: AYRILANLAR, aciklama: 'Çalıştığı firmadan ayrılan kişiler' }).then(function (f) { V.firmalar.push(f); });
+    yukle(true, 'Kaydediliyor…');
+    firmaHazir.then(function () {
+      return api('kisiGuncelle', { satir: k.satir, eskiAd: k.ad, ad: k.ad, firma: AYRILANLAR, gorev: k.gorev || '', tel: k.tel || '', eposta: k.eposta || '', yetki: k.yetki || '' });
+    }).then(function (y) {
+      yukle(false);
+      Object.keys(y).forEach(function (a) { k[a] = y[a]; });
+      $('kdAlt').textContent = [k.gorev, k.firma].filter(Boolean).join(' · ');
+      kisiBilgiCiz(); kisiKartDuzenle(false); kisiListesi();
+      if (durum.firmaDetay && !$('firmaDetay').classList.contains('gizli')) kisilerCiz();
+      mesaj('kdMesaj', 'ok', k.ad + ' "Ayrılanlar"a taşındı. ' + eskiFirma + ' ile geçmiş görüşme, fırsat ve teklif kayıtları olduğu gibi duruyor. Yeni bir firmaya geçerse "Bilgileri düzenle"den firmasını değiştirebilirsiniz.');
+    }).catch(function (e) { yukle(false); mesaj('kdMesaj', 'hata', e.message || e); });
+  }
+
   function kisidenFirmaKarti() {
     var i = V.kisiler.indexOf(durum.kisiDetay);
     paneliKapat('kisiDetay'); kisidenFirmaya(i);
