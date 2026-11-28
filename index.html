@@ -441,16 +441,20 @@
   <div class="bolum">Bilgiler</div>
   <div class="kart" id="kdBilgi"></div>
   <div class="kart gizli" id="kdForm">
+    <div class="satir"><label>Ad Soyad</label><input id="kdAdInput" type="text"></div>
+    <div class="satir"><label>Firma</label><input id="kdFirma" type="text" list="firmaAdlari" autocomplete="off" placeholder="Firma adı yazıp seçin"></div>
     <div class="satir"><label>Görev</label><input id="kdGorev" type="text"></div>
     <div class="satir"><label>Telefon</label><input id="kdTel" type="tel"></div>
     <div class="satir"><label>E-posta</label><input id="kdEposta" type="email"></div>
+    <div class="satir"><label>Yetki düzeyi</label><select id="kdYetki"><option value="">—</option><option>Ana Yetkili</option></select></div>
   </div>
+  <datalist id="firmaAdlari"></datalist>
   <button class="btn ikincil blok" id="kdDuzenleBtn" onclick="kisiKartDuzenle(true)">Bilgileri düzenle</button>
   <div id="kdFormButon" class="gizli" style="display:flex;gap:10px">
     <button class="btn ikincil blok" onclick="kisiKartDuzenle(false)">Vazgeç</button>
     <button class="btn ana blok" onclick="kisiKartKaydet()">Kaydet</button>
   </div>
-  <div class="kucuk" style="padding:6px 2px">Ad ve firma değiştirilemez; fırsat ve görüşme kayıtları kişiye adıyla bağlı.</div>
+  <div class="kucuk" style="padding:6px 2px">Ad değiştirilirse, kişinin aynı firmadaki fırsat, görüşme ve teklif kayıtlarındaki adı da güncellenir.</div>
 
   <div class="bolum">Fırsatlar</div>
   <div class="liste uzun" id="kdFirsatlar" style="margin-top:0"></div>
@@ -835,7 +839,7 @@
     $('fdKisiler').innerHTML = l.length ? l.map(function (k) {
       return '<div class="kisi ilet"><div onclick="kisiAc(' + V.kisiler.indexOf(k) + ')"><b>' + esc(k.ad) + '</b>' + (k.gorev ? ' <span class="kucuk">· ' + esc(k.gorev) + '</span>' : '') +
         '<div class="kucuk">' + [telLink(k.tel), mailLink(k.eposta)].filter(Boolean).join(' · ') + '</div></div>' +
-        (k.id ? '<button class="bag" onclick="kisiFormAc(\'' + esc(k.id) + '\')">Düzenle</button>' : '') + '</div>';
+        '<button class="bag" onclick="kisiAc(' + V.kisiler.indexOf(k) + ')">Aç ›</button></div>';
     }).join('') : '<div class="kucuk" style="padding:12px 0">Kayıtlı kişi yok.</div>';
     var adlar = l.map(function (k) { return k.ad; });
     secenekDoldur('fgKisi', adlar, null, '—');
@@ -941,24 +945,37 @@
   function kisiBilgiCiz() {
     var k = durum.kisiDetay;
     var satir = function (et, deger) { return deger ? '<div class="toplam ilet"><span class="kucuk">' + et + '</span><span style="text-align:right">' + deger + '</span></div>' : ''; };
-    $('kdBilgi').innerHTML = (satir('Telefon', telLink(k.tel)) + satir('E-posta', mailLink(k.eposta)) + satir('Görev', esc(k.gorev)) + satir('Firma', esc(k.firma))) ||
+    $('kdBilgi').innerHTML = (satir('Telefon', telLink(k.tel)) + satir('E-posta', mailLink(k.eposta)) + satir('Görev', esc(k.gorev)) +
+      satir('Firma', esc(k.firma)) + satir('Yetki düzeyi', esc(k.yetki)) + satir('KişiID', esc(k.id))) ||
       '<div class="kucuk" style="padding:12px 0">Kayıtlı bilgi yok.</div>';
   }
   function kisiKartDuzenle(ac) {
     var k = durum.kisiDetay;
-    if (ac && !k.id) { mesaj('kdMesaj', 'hata', 'Bu kişinin KişiID\'si olmadığı için düzenlenemiyor.'); return; }
+    if (ac && !k.satir) { mesaj('kdMesaj', 'hata', 'Bu kişi henüz kaydedilmemiş; listeyi yenileyip tekrar deneyin.'); return; }
     $('kdBilgi').classList.toggle('gizli', ac); $('kdForm').classList.toggle('gizli', !ac);
     $('kdFormButon').classList.toggle('gizli', !ac); $('kdDuzenleBtn').classList.toggle('gizli', ac);
-    if (ac) { $('kdGorev').value = k.gorev || ''; $('kdTel').value = k.tel || ''; $('kdEposta').value = k.eposta || ''; }
+    if (ac) {
+      if (!$('firmaAdlari').options.length) $('firmaAdlari').innerHTML = V.firmalar.map(function (f) { return '<option value="' + esc(f.ad) + '">'; }).join('');
+      $('kdAdInput').value = k.ad || ''; $('kdFirma').value = k.firma || ''; $('kdGorev').value = k.gorev || '';
+      $('kdTel').value = k.tel || ''; $('kdEposta').value = k.eposta || ''; $('kdYetki').value = k.yetki || '';
+    }
   }
   function kisiKartKaydet() {
-    var k = durum.kisiDetay;
-    cagir('kisiGuncelle', { id: k.id, gorev: $('kdGorev').value.trim(), tel: $('kdTel').value.trim(), eposta: $('kdEposta').value.trim() }, 'Kaydediliyor…', function (y) {
+    var k = durum.kisiDetay, eskiAd = k.ad, eskiFirma = k.firma;
+    var yeniAd = $('kdAdInput').value.trim(), yeniFirma = $('kdFirma').value.trim();
+    if (!yeniAd) { mesaj('kdMesaj', 'hata', 'Ad boş olamaz.'); return; }
+    if (!V.firmalar.some(function (f) { return f.ad === yeniFirma; })) { mesaj('kdMesaj', 'hata', 'Firma listede yok. Önce Firmalar sekmesinden firmayı ekleyin ya da listeden seçin.'); return; }
+    cagir('kisiGuncelle', { satir: k.satir, eskiAd: eskiAd, ad: yeniAd, firma: yeniFirma, gorev: $('kdGorev').value.trim(),
+      tel: $('kdTel').value.trim(), eposta: $('kdEposta').value.trim(), yetki: $('kdYetki').value }, 'Kaydediliyor…', function (y) {
       Object.keys(y).forEach(function (a) { k[a] = y[a]; });
-      kisiBilgiCiz(); kisiKartDuzenle(false); kisiListesi();
+      // Ad değiştiyse yerel fırsat kayıtlarını da güncelle (sunucuda güncellendi)
+      if (eskiAd !== k.ad) V.firsatlar.forEach(function (f) { if (f.firma === eskiFirma && String(f.kisi || '').trim() === eskiAd) f.kisi = k.ad; });
+      $('kdAd').textContent = k.ad;
       $('kdAlt').textContent = [k.gorev, k.firma].filter(Boolean).join(' · ');
+      kisiBilgiCiz(); kisiKartDuzenle(false); kisiListesi(); kisiFirsatlariCiz();
       if (durum.firmaDetay && !$('firmaDetay').classList.contains('gizli')) kisilerCiz();
-      mesaj('kdMesaj', 'ok', 'Kişi bilgileri güncellendi.');
+      mesaj('kdMesaj', 'ok', 'Kişi bilgileri güncellendi.' + (y.bagliKayit ? ' Bağlı ' + y.bagliKayit + ' kayıttaki ad da güncellendi.' : ''));
+      api('gorusmeler', { firma: k.firma }).then(kisiGorusmeleriCiz).catch(function () {});
     });
   }
   function kisiFirsatlariCiz() {
