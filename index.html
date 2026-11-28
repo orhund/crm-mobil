@@ -508,7 +508,6 @@
   function filtre(f) {
     durum.filtre = f;
     ['takip', 'online', 'basarili', 'basarisiz', 'tumu'].forEach(function (x) { $('f-' + x).classList.toggle('aktif', x === f); });
-    $('filtreAciklama').textContent = FILTRE_ACIKLAMA[f];
     firsatListesi();
   }
   function takipRozeti(f) {
@@ -531,7 +530,7 @@
     else if (durum.filtre === 'basarili') l = l.filter(function (f) { return f.basarim === 'Başarılı'; });
     else if (durum.filtre === 'basarisiz') l = l.filter(function (f) { return f.basarim === 'Başarısız'; });
     if (q) l = l.filter(function (f) { return eslesir(f.id + ' ' + f.firma + ' ' + f.konu + ' ' + f.kisi, q); });
-    l = l.slice(0, 80);
+    $('filtreAciklama').textContent = l.length + ' fırsat · ' + FILTRE_ACIKLAMA[durum.filtre];
     $('firsatListe').innerHTML = l.map(function (f) {
       return '<div class="oge" onclick="detayAc(\'' + esc(f.id) + '\')"><div><b>' + esc(f.firma) + '</b><small>' +
         esc(f.id) + ' · ' + esc(f.konu) + ' · ' + esc(f.durum) + (f.sonrakiAdim ? '<br>→ ' + esc(f.sonrakiAdim) : '') +
