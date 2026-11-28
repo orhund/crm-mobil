@@ -116,6 +116,10 @@
   #eslestir { padding: calc(env(safe-area-inset-top) + 24px) 16px 24px; }
   #eslestir p { color: var(--soluk); }
   #eslestir textarea { background: var(--kart); border-radius: 12px; padding: 12px; min-height: 90px; font-family: ui-monospace, Menlo, monospace; font-size: 15px; }
+  .ilet a { color: var(--ana); text-decoration: none; }
+  .kisi { padding: 10px 0; border-bottom: 1px solid var(--cizgi); display: flex; gap: 8px; align-items: center; }
+  .kisi:last-child { border-bottom: 0; }
+  .kisi > div { flex: 1; min-width: 0; }
   .anahtarKutusu { font-family: ui-monospace, Menlo, monospace; font-size: 13px; word-break: break-all; background: var(--kart); border-radius: 12px; padding: 12px; margin-top: 8px; }
 </style>
 </head>
@@ -136,6 +140,7 @@
   <h1>CRM Mobil <span class="test">TEST</span><span class="kim" id="kim"></span></h1>
   <div class="sekmeler">
     <button id="sekme-firsat" class="aktif" onclick="sekme('firsat')">Fırsatlar</button>
+    <button id="sekme-firma" onclick="sekme('firma')">Firmalar</button>
     <button id="sekme-teklif" onclick="sekme('teklif')">Teklif</button>
     <button id="sekme-urun" onclick="sekme('urun')">Ürünler</button>
     <button id="sekme-ekip" class="gizli" onclick="sekme('ekip')">Ekip</button>
@@ -168,6 +173,14 @@
     <div id="firsatListe" class="liste uzun"></div>
     <div id="firsatBos" class="kucuk gizli" style="padding:14px 4px">Bu filtrede fırsat yok.</div>
     <div id="firsatMesaj"></div>
+  </section>
+
+  <!-- ================= FİRMALAR ================= -->
+  <section id="firma" class="gizli">
+    <div class="ara" style="margin-top:8px"><input id="firmaAra" type="search" placeholder="Firma, şehir ya da kişi ara…" autocomplete="off" oninput="firmaListesi()"></div>
+    <div class="kucuk" id="firmaAciklama" style="padding:6px 2px 0"></div>
+    <div id="firmaListe" class="liste uzun"></div>
+    <div id="firmaMesaj"></div>
   </section>
 
   <!-- ================= TEKLİF ================= -->
@@ -262,6 +275,7 @@
 </main>
 
 <div class="alt" id="alt-firsat"><button class="btn ana" onclick="yeniFirsatAc()">+ Yeni fırsat</button></div>
+<div class="alt gizli" id="alt-firma"><button class="btn ana" onclick="yeniFirmaAc()">+ Yeni firma</button></div>
 <div class="alt gizli" id="alt-teklif">
   <button class="btn ikincil" onclick="hesapla()">Hesapla</button>
   <button class="btn ana" id="btnOlustur" onclick="olustur()">Teklifi oluştur</button>
@@ -274,6 +288,7 @@
 <div id="detay" class="panel gizli">
   <div class="panel-baslik"><button class="bag" onclick="paneliKapat('detay')">‹ Geri</button><h2 id="dFirma"></h2></div>
   <div class="kucuk" id="dAlt"></div>
+  <button class="bag" style="padding-left:0" onclick="firmayaGit()">Firma kartına git ›</button>
 
   <div class="bolum">Durum</div>
   <div class="kart">
@@ -347,6 +362,80 @@
   <div id="yfMesaj"></div>
 </div>
 
+<!-- ================= FİRMA KARTI ================= -->
+<div id="firmaDetay" class="panel gizli" style="z-index:19">
+  <div class="panel-baslik"><button class="bag" onclick="paneliKapat('firmaDetay')">‹ Geri</button><h2 id="fdAd"></h2></div>
+  <div class="kucuk" id="fdAlt"></div>
+
+  <div class="bolum">Bilgiler <button class="bag" id="fdDuzenleBtn" onclick="firmaDuzenle(true)">Düzenle</button></div>
+  <div class="kart" id="fdBilgi"></div>
+  <div class="kart gizli" id="fdForm">
+    <div class="satir"><label>Telefon</label><input id="fdTel" type="tel"></div>
+    <div class="satir"><label>E-posta</label><input id="fdEposta" type="email"></div>
+    <div class="satir"><label>Şehir</label><input id="fdSehir" type="text"></div>
+    <div class="satir"><label>Adres</label><input id="fdAdres" type="text"></div>
+    <div class="satir"><label>Yetkili</label><input id="fdYetkili" type="text"></div>
+    <div class="satir"><label>Firma tipi</label><select id="fdTip"></select></div>
+    <div class="satir" style="align-items:flex-start"><label style="padding-top:10px">Açıklama</label><textarea id="fdAciklama"></textarea></div>
+  </div>
+  <div id="fdFormButon" class="gizli" style="display:flex;gap:10px">
+    <button class="btn ikincil blok" onclick="firmaDuzenle(false)">Vazgeç</button>
+    <button class="btn ana blok" onclick="firmaKaydet()">Kaydet</button>
+  </div>
+
+  <div style="display:flex;gap:10px">
+    <button class="btn ikincil blok" onclick="firmadanFirsat()">+ Yeni fırsat</button>
+    <button class="btn ikincil blok" onclick="firmadanTeklif()">Teklif hazırla</button>
+  </div>
+
+  <div class="bolum">Kişiler</div>
+  <div class="kart" id="fdKisiler"></div>
+  <div class="kart gizli" id="fdKisiForm" style="margin-top:8px">
+    <div class="satir"><label>Ad Soyad</label><input id="fkAd" type="text"></div>
+    <div class="satir"><label>Görev</label><input id="fkGorev" type="text"></div>
+    <div class="satir"><label>Telefon</label><input id="fkTel" type="tel"></div>
+    <div class="satir"><label>E-posta</label><input id="fkEposta" type="email"></div>
+  </div>
+  <div id="fdKisiButon" class="gizli" style="display:flex;gap:10px">
+    <button class="btn ikincil blok" onclick="kisiFormKapat()">Vazgeç</button>
+    <button class="btn ana blok" onclick="kisiKaydet()">Kişiyi kaydet</button>
+  </div>
+  <button class="bag" id="fdKisiEkleBtn" onclick="kisiFormAc(null)">+ Kişi ekle</button>
+
+  <div class="bolum">Fırsatlar</div>
+  <div class="liste uzun" id="fdFirsatlar" style="margin-top:0"></div>
+  <div class="kucuk gizli" id="fdFirsatYok" style="padding:6px 2px">Bu firmaya ait fırsat yok.</div>
+
+  <div class="bolum">Görüşme ekle</div>
+  <div class="kart">
+    <div class="satir"><label>Tarih</label><input id="fgTarih" type="date"></div>
+    <div class="satir"><label>Tip</label><select id="fgTip"></select></div>
+    <div class="satir"><label>Kişi</label><select id="fgKisi"></select></div>
+    <div class="satir"><label>Konu</label><select id="fgKonu"></select></div>
+    <div class="satir" style="align-items:flex-start"><label style="padding-top:10px">Not</label><textarea id="fgNot" placeholder="Görüşmede ne konuşuldu?"></textarea></div>
+  </div>
+  <button class="btn ana blok" onclick="firmaGorusmeKaydet()">Görüşmeyi kaydet</button>
+  <div id="fdMesaj"></div>
+
+  <div class="bolum">Son görüşmeler</div>
+  <div class="kart" id="fdGorusmeler"></div>
+</div>
+
+<!-- ================= YENİ FİRMA ================= -->
+<div id="yeniFirma" class="panel gizli" style="z-index:21">
+  <div class="panel-baslik"><button class="bag" onclick="paneliKapat('yeniFirma')">‹ Vazgeç</button><h2>Yeni firma</h2></div>
+  <div class="kart">
+    <div class="satir"><label>Firma adı</label><input id="nfAd" type="text" placeholder="Tam unvan (zorunlu)"></div>
+    <div class="satir"><label>Şehir</label><input id="nfSehir" type="text"></div>
+    <div class="satir"><label>Telefon</label><input id="nfTel" type="tel"></div>
+    <div class="satir"><label>E-posta</label><input id="nfEposta" type="email"></div>
+    <div class="satir"><label>Adres</label><input id="nfAdres" type="text"></div>
+    <div class="satir"><label>Firma tipi</label><select id="nfTip"></select></div>
+  </div>
+  <button class="btn ana blok" onclick="yeniFirmaKaydet()">Firmayı kaydet</button>
+  <div id="nfMesaj"></div>
+</div>
+
 <div class="yukleniyor" id="yukleniyor"><div id="yukleniyorYazi">Yükleniyor…</div></div>
 
 <script>
@@ -381,7 +470,8 @@
   var V = null;   // başlangıç verisi
   var durum = { sekme: 'firsat', filtre: 'takip', mod: 'firsat', firsat: null, firma: null, sepet: [], indirimTipi: 'yuzde', detay: null };
   var MAKS = 7;
-  var MESAJ_KUTUSU = { firsat: 'firsatMesaj', teklif: 'teklifMesaj', urun: 'urunMesaj', ekip: 'ekipMesaj' };
+  var MESAJ_KUTUSU = { firsat: 'firsatMesaj', firma: 'firmaMesaj', teklif: 'teklifMesaj', urun: 'urunMesaj', ekip: 'ekipMesaj' };
+  var FIRMA_TIPLERI = ['Zayıf Aday', 'Aday Müşteri', 'Potansiyel Müşteri', 'Müşteri', 'Tedarikçi', 'Partner', 'Rakip'];
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -390,8 +480,10 @@
   function yukle(acik, yazi) { $('yukleniyorYazi').textContent = yazi || 'Yükleniyor…'; $('yukleniyor').classList.toggle('acik', acik); }
   function mesaj(kutu, tur, metin) { $(kutu).innerHTML = metin ? '<div class="mesaj ' + tur + '">' + esc(metin) + '</div>' : ''; }
   function aktifMesajKutusu() {
+    if (!$('yeniFirma').classList.contains('gizli')) return 'nfMesaj';
     if (!$('detay').classList.contains('gizli')) return 'detayMesaj';
     if (!$('yeniFirsat').classList.contains('gizli')) return 'yfMesaj';
+    if (!$('firmaDetay').classList.contains('gizli')) return 'fdMesaj';
     return MESAJ_KUTUSU[durum.sekme];
   }
   function cagir(islem, veri, yazi, basarili) {
@@ -419,7 +511,7 @@
 
   // ================= Eşleştirme =================
   function eslestirmeGoster(hata) {
-    $('uygulama').classList.add('gizli'); $('detay').classList.add('gizli'); $('yeniFirsat').classList.add('gizli');
+    ['uygulama', 'detay', 'yeniFirsat', 'firmaDetay', 'yeniFirma'].forEach(function (id) { $(id).classList.add('gizli'); });
     $('eslestir').classList.remove('gizli');
     mesaj('eslestirMesaj', 'hata', hata || '');
   }
@@ -470,13 +562,16 @@
     secenekDoldur('yfKonu', L['Konu'], null, '— Seçiniz —');
     secenekDoldur('yfKanal', L['Kanal'], null, '— Seçiniz —');
     secenekDoldur('yfDurum', L['Durum'], 'Yeni');
-    filtre(durum.filtre); musteriListele(); urunTablosu();
+    secenekDoldur('fgTip', L['Görüşme Tipi'], null, '— Seçiniz —');
+    secenekDoldur('fgKonu', L['Konu'], null, '—');
+    secenekDoldur('nfTip', FIRMA_TIPLERI, null, '—');
+    filtre(durum.filtre); musteriListele(); urunTablosu(); firmaListesi();
     ozetYukle();
   }
 
   function sekme(ad) {
     durum.sekme = ad;
-    ['firsat', 'teklif', 'urun', 'ekip'].forEach(function (s) {
+    ['firsat', 'firma', 'teklif', 'urun', 'ekip'].forEach(function (s) {
       $(s).classList.toggle('gizli', s !== ad);
       $('alt-' + s).classList.toggle('gizli', s !== ad);
       $('sekme-' + s).classList.toggle('aktif', s === ad);
@@ -544,6 +639,7 @@
     var i = V.firsatlar.findIndex(function (f) { return f.id === yeni.id; });
     if (i >= 0) V.firsatlar[i] = yeni; else V.firsatlar.unshift(yeni);
     firsatListesi(); musteriListele(); ozetYukle();
+    if (durum.firmaDetay && !$('firmaDetay').classList.contains('gizli')) firmaFirsatlariCiz();
   }
   function firmaKisileri(firmaAd) {
     var firma = V.firmalar.filter(function (f) { return f.ad === firmaAd; })[0];
@@ -567,10 +663,11 @@
     gorusmeleriYukle(f.firma);
   }
   function trIso(s) { var m = String(s || '').match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : ''; }
-  function gorusmeleriCiz(l) {
+  function gorusmeleriCiz(l, hedef) {
+    hedef = hedef || 'dGorusmeler';
     // Görüşme tarihine göre yeniden eskiye (geçmiş tarihli eklenen görüşme doğru yere oturur)
     l = l.slice().sort(function (a, b) { var x = trIso(a.tarih), y = trIso(b.tarih); return x < y ? 1 : x > y ? -1 : 0; });
-    $('dGorusmeler').innerHTML = l.length ? l.map(function (g) {
+    $(hedef).innerHTML = l.length ? l.map(function (g) {
       return '<div class="gorusme"><b>' + esc(g.tarih) + ' · ' + esc(g.tip) + '</b> <span class="kucuk">' + esc(g.personel) + (g.kisi ? ' · ' + esc(g.kisi) : '') + '</span>' +
         (g.not ? '<div>' + esc(g.not) + '</div>' : '') + '</div>';
     }).join('') : '<div class="kucuk" style="padding:12px 0">Bu firmayla kayıtlı görüşme yok.</div>';
@@ -605,6 +702,162 @@
   function teklifHazirla() {
     var f = durum.detay;
     paneliKapat('detay'); sekme('teklif'); firsatSec(f.id);
+  }
+
+  function firmayaGit() { var ad = durum.detay.firma; paneliKapat('detay'); firmaAcAdla(ad); }
+
+  // ================= Firmalar =================
+  function firmaFirsatlari(ad) { return V.firsatlar.filter(function (f) { return f.firma === ad; }); }
+  function firmaListesi() {
+    if (!V) return;
+    var q = $('firmaAra').value.trim(), l;
+    if (q) {
+      l = V.firmalar.filter(function (f) {
+        if (eslesir(f.ad + ' ' + (f.sehir || '') + ' ' + (f.tip || ''), q)) return true;
+        return V.kisiler.some(function (k) { return (k.firma === f.ad || (f.id && k.firmaId === f.id)) && eslesir(k.ad, q); });
+      }).slice(0, 60);
+      $('firmaAciklama').textContent = l.length + ' sonuç';
+    } else {
+      l = V.firmalar.slice(-30).reverse();
+      $('firmaAciklama').textContent = 'Toplam ' + V.firmalar.length + ' firma. Son eklenenler gösteriliyor; aramak için yazın.';
+    }
+    $('firmaListe').innerHTML = l.map(function (f) {
+      var n = firmaFirsatlari(f.ad).length;
+      return '<div class="oge" onclick="firmaAc(' + V.firmalar.indexOf(f) + ')"><div><b>' + esc(f.ad) + '</b><small>' +
+        [f.sehir, f.tip, n ? n + ' fırsat' : ''].filter(Boolean).map(esc).join(' · ') + '</small></div></div>';
+    }).join('');
+  }
+  function firmaAcAdla(ad) {
+    var i = V.firmalar.findIndex(function (f) { return f.ad === ad; });
+    if (i < 0) { V.firmalar.push({ id: '', ad: ad }); i = V.firmalar.length - 1; }
+    firmaAc(i);
+  }
+  function firmaKisiNesneleri(f) { return V.kisiler.filter(function (k) { return k.firma === f.ad || (f.id && k.firmaId === f.id); }); }
+  function firmaAc(i) {
+    var f = V.firmalar[i]; durum.firmaDetay = f;
+    $('fdAd').textContent = f.ad;
+    $('fdAlt').textContent = [f.id || 'FirmaID yok', f.tip].filter(Boolean).join(' · ');
+    firmaBilgiCiz(); firmaDuzenle(false); kisiFormKapat(); kisilerCiz(); firmaFirsatlariCiz();
+    $('fgTarih').value = bugunIso(); $('fgTip').value = ''; $('fgKonu').value = ''; $('fgNot').value = ''; mesaj('fdMesaj');
+    $('firmaDetay').classList.remove('gizli'); $('firmaDetay').scrollTop = 0;
+    $('fdGorusmeler').innerHTML = '<div class="kucuk" style="padding:12px 0">Yükleniyor…</div>';
+    api('gorusmeler', { firma: f.ad }).then(function (l) { gorusmeleriCiz(l, 'fdGorusmeler'); })
+      .catch(function () { $('fdGorusmeler').innerHTML = '<div class="kucuk" style="padding:12px 0">Görüşmeler yüklenemedi.</div>'; });
+  }
+  function telLink(t) { return t ? '<a href="tel:' + esc(String(t).replace(/[^\d+]/g, '')) + '">' + esc(t) + '</a>' : ''; }
+  function mailLink(m) { return m ? '<a href="mailto:' + esc(m) + '">' + esc(m) + '</a>' : ''; }
+  function firmaBilgiCiz() {
+    var f = durum.firmaDetay;
+    var satir = function (et, deger) { return deger ? '<div class="toplam ilet"><span class="kucuk">' + et + '</span><span style="text-align:right">' + deger + '</span></div>' : ''; };
+    var h = satir('Telefon', telLink(f.tel)) + satir('E-posta', mailLink(f.eposta)) + satir('Şehir', esc(f.sehir)) +
+      satir('Adres', esc(f.adres)) + satir('Yetkili', esc(f.yetkili)) + satir('Firma tipi', esc(f.tip)) + satir('Açıklama', esc(f.aciklama));
+    $('fdBilgi').innerHTML = h || '<div class="kucuk" style="padding:12px 0">Kayıtlı bilgi yok.</div>';
+  }
+  function firmaDuzenle(ac) {
+    var f = durum.firmaDetay;
+    if (ac && !f.id) { mesaj('fdMesaj', 'hata', 'Bu firmanın FirmaID\'si olmadığı için düzenlenemiyor.'); return; }
+    $('fdBilgi').classList.toggle('gizli', ac); $('fdForm').classList.toggle('gizli', !ac);
+    $('fdFormButon').classList.toggle('gizli', !ac); $('fdDuzenleBtn').classList.toggle('gizli', ac);
+    if (ac) {
+      $('fdTel').value = f.tel || ''; $('fdEposta').value = f.eposta || ''; $('fdSehir').value = f.sehir || '';
+      $('fdAdres').value = f.adres || ''; $('fdYetkili').value = f.yetkili || ''; $('fdAciklama').value = f.aciklama || '';
+      secenekDoldur('fdTip', FIRMA_TIPLERI, f.tip, '—'); $('fdTip').value = f.tip || '';
+    }
+  }
+  function firmaKaydet() {
+    var f = durum.firmaDetay;
+    cagir('firmaGuncelle', { id: f.id, tel: $('fdTel').value.trim(), eposta: $('fdEposta').value.trim(), sehir: $('fdSehir').value.trim(),
+      adres: $('fdAdres').value.trim(), yetkili: $('fdYetkili').value.trim(), aciklama: $('fdAciklama').value.trim(), tip: $('fdTip').value }, 'Kaydediliyor…', function (yeni) {
+      Object.keys(yeni).forEach(function (k) { f[k] = yeni[k]; });
+      firmaBilgiCiz(); firmaDuzenle(false); firmaListesi();
+      $('fdAlt').textContent = [f.id, f.tip].filter(Boolean).join(' · ');
+      mesaj('fdMesaj', 'ok', 'Firma bilgileri güncellendi.');
+    });
+  }
+  // Kişiler
+  var duzenlenenKisi = null;
+  function kisilerCiz() {
+    var l = firmaKisiNesneleri(durum.firmaDetay);
+    $('fdKisiler').innerHTML = l.length ? l.map(function (k) {
+      return '<div class="kisi ilet"><div><b>' + esc(k.ad) + '</b>' + (k.gorev ? ' <span class="kucuk">· ' + esc(k.gorev) + '</span>' : '') +
+        '<div class="kucuk">' + [telLink(k.tel), mailLink(k.eposta)].filter(Boolean).join(' · ') + '</div></div>' +
+        (k.id ? '<button class="bag" onclick="kisiFormAc(\'' + esc(k.id) + '\')">Düzenle</button>' : '') + '</div>';
+    }).join('') : '<div class="kucuk" style="padding:12px 0">Kayıtlı kişi yok.</div>';
+    var adlar = l.map(function (k) { return k.ad; });
+    secenekDoldur('fgKisi', adlar, null, '—');
+  }
+  function kisiFormAc(id) {
+    duzenlenenKisi = id ? V.kisiler.filter(function (k) { return k.id === id; })[0] : null;
+    var k = duzenlenenKisi || {};
+    $('fkAd').value = k.ad || ''; $('fkAd').disabled = !!duzenlenenKisi;
+    $('fkGorev').value = k.gorev || ''; $('fkTel').value = k.tel || ''; $('fkEposta').value = k.eposta || '';
+    $('fdKisiForm').classList.remove('gizli'); $('fdKisiButon').classList.remove('gizli'); $('fdKisiEkleBtn').classList.add('gizli');
+    $('fdKisiForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function kisiFormKapat() {
+    duzenlenenKisi = null;
+    $('fdKisiForm').classList.add('gizli'); $('fdKisiButon').classList.add('gizli'); $('fdKisiEkleBtn').classList.remove('gizli');
+  }
+  function kisiKaydet() {
+    var f = durum.firmaDetay;
+    var veri = { gorev: $('fkGorev').value.trim(), tel: $('fkTel').value.trim(), eposta: $('fkEposta').value.trim() };
+    if (duzenlenenKisi) {
+      veri.id = duzenlenenKisi.id;
+      cagir('kisiGuncelle', veri, 'Kaydediliyor…', function (k) {
+        var hedef = duzenlenenKisi; Object.keys(k).forEach(function (a) { hedef[a] = k[a]; });
+        kisiFormKapat(); kisilerCiz(); mesaj('fdMesaj', 'ok', k.ad + ' güncellendi.');
+      });
+    } else {
+      veri.ad = $('fkAd').value.trim(); veri.firma = f.ad; veri.firmaId = f.id || '';
+      if (!veri.ad) { mesaj('fdMesaj', 'hata', 'Kişi adı zorunlu.'); return; }
+      cagir('kisiEkle', veri, 'Kaydediliyor…', function (k) {
+        V.kisiler.push(k); kisiFormKapat(); kisilerCiz(); mesaj('fdMesaj', 'ok', k.ad + ' eklendi.');
+      });
+    }
+  }
+  function firmaFirsatlariCiz() {
+    var l = firmaFirsatlari(durum.firmaDetay.ad).sort(function (a, b) { return b.sayac - a.sayac; });
+    $('fdFirsatlar').innerHTML = l.map(function (f) {
+      return '<div class="oge" onclick="detayAc(\'' + esc(f.id) + '\')"><div><b>' + esc(f.id) + ' · ' + esc(f.konu) + '</b><small>' +
+        esc(f.tarih) + ' · ' + esc(f.durum) + ' · ' + esc(f.yetkili) + '</small></div>' + takipRozeti(f) + '</div>';
+    }).join('');
+    $('fdFirsatYok').classList.toggle('gizli', l.length > 0);
+  }
+  function firmaGorusmeKaydet() {
+    var f = durum.firmaDetay;
+    if (!$('fgTarih').value) { mesaj('fdMesaj', 'hata', 'Görüşme tarihini seçin.'); return; }
+    if ($('fgTarih').value > bugunIso()) { mesaj('fdMesaj', 'hata', 'Görüşme tarihi ileri bir tarih olamaz.'); return; }
+    if (!$('fgTip').value) { mesaj('fdMesaj', 'hata', 'Görüşme tipini seçin.'); return; }
+    if (!$('fgNot').value.trim()) { mesaj('fdMesaj', 'hata', 'Görüşme notu yazın.'); return; }
+    cagir('gorusmeEkle', { tarih: $('fgTarih').value, firma: f.ad, kisi: $('fgKisi').value, tip: $('fgTip').value, konu: $('fgKonu').value, not: $('fgNot').value.trim() },
+      'Kaydediliyor…', function (r) {
+        gorusmeleriCiz(r.gorusmeler, 'fdGorusmeler');
+        $('fgNot').value = ''; $('fgTip').value = ''; $('fgTarih').value = bugunIso();
+        mesaj('fdMesaj', 'ok', 'Görüşme kaydedildi.');
+      });
+  }
+  function firmadanFirsat() {
+    var i = V.firmalar.indexOf(durum.firmaDetay);
+    yeniFirsatAc(); yfFirmaSec(i);
+  }
+  function firmadanTeklif() {
+    var i = V.firmalar.indexOf(durum.firmaDetay);
+    paneliKapat('firmaDetay'); sekme('teklif'); firmaSec(i);
+  }
+  // Yeni firma
+  function yeniFirmaAc() {
+    ['nfAd', 'nfSehir', 'nfTel', 'nfEposta', 'nfAdres'].forEach(function (id) { $(id).value = ''; });
+    $('nfAd').value = $('firmaAra').value.trim(); $('nfTip').value = ''; mesaj('nfMesaj');
+    $('yeniFirma').classList.remove('gizli');
+  }
+  function yeniFirmaKaydet() {
+    var ad = $('nfAd').value.trim();
+    if (!ad) { mesaj('nfMesaj', 'hata', 'Firma adı zorunlu.'); return; }
+    cagir('firmaEkle', { ad: ad, sehir: $('nfSehir').value.trim(), tel: $('nfTel').value.trim(), eposta: $('nfEposta').value.trim(),
+      adres: $('nfAdres').value.trim(), tip: $('nfTip').value }, 'Kaydediliyor…', function (f) {
+      V.firmalar.push(f); paneliKapat('yeniFirma'); $('firmaAra').value = ''; firmaListesi();
+      firmaAc(V.firmalar.length - 1); mesaj('fdMesaj', 'ok', 'Firma eklendi.');
+    });
   }
 
   // ================= Yeni fırsat =================
