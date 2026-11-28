@@ -292,6 +292,7 @@
 
   <div class="bolum">Görüşme ekle</div>
   <div class="kart">
+    <div class="satir"><label>Tarih</label><input id="gTarih" type="date"></div>
     <div class="satir"><label>Tip</label><select id="gTip"></select></div>
     <div class="satir"><label>Kişi</label><select id="gKisi"></select></div>
     <div class="satir" style="align-items:flex-start"><label style="padding-top:10px">Not</label><textarea id="gNot" placeholder="Görüşmede ne konuşuldu?"></textarea></div>
@@ -561,11 +562,14 @@
     $('dTarih').value = f.sonrakiTarih || ''; $('dAdim').value = f.sonrakiAdim || '';
     var kisiler = firmaKisileri(f.firma); if (f.kisi && kisiler.indexOf(f.kisi) < 0) kisiler.unshift(f.kisi);
     secenekDoldur('gKisi', kisiler, f.kisi, '—'); $('gKisi').value = f.kisi || '';
-    $('gTip').value = ''; $('gNot').value = ''; mesaj('detayMesaj');
+    $('gTarih').value = bugunIso(); $('gTip').value = ''; $('gNot').value = ''; mesaj('detayMesaj');
     $('detay').classList.remove('gizli'); $('detay').scrollTop = 0;
     gorusmeleriYukle(f.firma);
   }
+  function trIso(s) { var m = String(s || '').match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : ''; }
   function gorusmeleriCiz(l) {
+    // Görüşme tarihine göre yeniden eskiye (geçmiş tarihli eklenen görüşme doğru yere oturur)
+    l = l.slice().sort(function (a, b) { var x = trIso(a.tarih), y = trIso(b.tarih); return x < y ? 1 : x > y ? -1 : 0; });
     $('dGorusmeler').innerHTML = l.length ? l.map(function (g) {
       return '<div class="gorusme"><b>' + esc(g.tarih) + ' · ' + esc(g.tip) + '</b> <span class="kucuk">' + esc(g.personel) + (g.kisi ? ' · ' + esc(g.kisi) : '') + '</span>' +
         (g.not ? '<div>' + esc(g.not) + '</div>' : '') + '</div>';
@@ -586,13 +590,15 @@
   }
   function gorusmeKaydet() {
     var f = durum.detay;
+    if (!$('gTarih').value) { mesaj('detayMesaj', 'hata', 'Görüşme tarihini seçin.'); return; }
+    if ($('gTarih').value > bugunIso()) { mesaj('detayMesaj', 'hata', 'Görüşme tarihi ileri bir tarih olamaz. Gelecek planlar için "Sonraki adım"ı kullanın.'); return; }
     if (!$('gTip').value) { mesaj('detayMesaj', 'hata', 'Görüşme tipini seçin.'); return; }
     if (!$('gNot').value.trim()) { mesaj('detayMesaj', 'hata', 'Görüşme notu yazın.'); return; }
-    cagir('gorusmeEkle', { firma: f.firma, kisi: $('gKisi').value, tip: $('gTip').value, konu: f.konu, not: $('gNot').value.trim(),
+    cagir('gorusmeEkle', { tarih: $('gTarih').value, firma: f.firma, kisi: $('gKisi').value, tip: $('gTip').value, konu: f.konu, not: $('gNot').value.trim(),
       firsatId: f.id, sonrakiTarih: $('dTarih').value, sonrakiAdim: $('dAdim').value.trim() }, 'Kaydediliyor…', function (r) {
       gorusmeleriCiz(r.gorusmeler);
       if (r.firsat) { durum.detay = r.firsat; firsatGuncelleYerel(r.firsat); }
-      $('gNot').value = ''; $('gTip').value = '';
+      $('gNot').value = ''; $('gTip').value = ''; $('gTarih').value = bugunIso();
       mesaj('detayMesaj', 'ok', 'Görüşme kaydedildi' + (r.firsat ? ' ve sonraki adım güncellendi.' : '.'));
     });
   }
