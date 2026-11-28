@@ -149,18 +149,18 @@
     <div class="kartlar">
       <div class="sayi gec" onclick="filtre('takip')"><b id="oGec">–</b><span>Gecikmiş takip</span></div>
       <div class="sayi bugun" onclick="filtre('takip')"><b id="oBugun">–</b><span>Bugün aranacak</span></div>
-      <div class="sayi" onclick="filtre('devam')"><b id="oAcik">–</b><span>Devam eden</span></div>
+      <div class="sayi" onclick="filtre('takip')"><b id="oAcik">–</b><span>Devam eden</span></div>
       <div class="sayi online" onclick="filtre('online')"><b id="oOnline">–</b><span>Online talep</span></div>
-      <div class="sayi" onclick="filtre('kapali')"><b id="oYil">–</b><span id="oYilAlt">Bu yıl kazanılan / kaybedilen</span></div>
+      <div class="sayi" onclick="filtre('basarili')"><b id="oYil">–</b><span id="oYilAlt">Bu yıl kazanılan / kaybedilen</span></div>
       <div class="sayi"><b id="oTeklif">–</b><span id="oTeklifAlt">Bu ay teklif</span></div>
     </div>
 
     <div class="bolum">Fırsatlarım</div>
     <div class="seg genis">
       <button id="f-takip" class="aktif" onclick="filtre('takip')">Takip</button>
-      <button id="f-devam" onclick="filtre('devam')">Devam</button>
       <button id="f-online" onclick="filtre('online')">Online</button>
-      <button id="f-kapali" onclick="filtre('kapali')">Kapalı</button>
+      <button id="f-basarili" onclick="filtre('basarili')">Başarılı</button>
+      <button id="f-basarisiz" onclick="filtre('basarisiz')">Başarısız</button>
       <button id="f-tumu" onclick="filtre('tumu')">Tümü</button>
     </div>
     <div class="kucuk" id="filtreAciklama" style="padding:6px 2px 0"></div>
@@ -412,7 +412,6 @@
   function trTarih(iso) { return iso ? iso.split('-').reverse().join('.') : ''; }
   // Başarım tanımları: Görüşülüyor = devam ediyor; Başarılı / Başarısız = kapandı; Online Talep = değerlendirmeye alınmadı.
   function acikMi(f) { return f.basarim === 'Görüşülüyor'; }
-  function kapaliMi(f) { return f.basarim === 'Başarılı' || f.basarim === 'Başarısız'; }
   function onlineMi(f) { return f.basarim === 'Online Talep'; }
   function benimMi(f) { return V.kullanici.yonetici || f.yetkili === V.kullanici.ad; }
   function para(n) { return Number(n || 0).toLocaleString('tr-TR') + ' ₺'; }
@@ -500,15 +499,15 @@
 
   // ================= Fırsatlar listesi =================
   var FILTRE_ACIKLAMA = {
-    takip: 'Devam eden fırsatlardan takip tarihi gelmiş, geçmiş ya da tarihi girilmemiş olanlar.',
-    devam: 'Başarımı "Görüşülüyor" olan, devam eden fırsatlar.',
+    takip: 'Devam eden ("Görüşülüyor") fırsatlardan takip tarihi gelmiş, geçmiş ya da tarihi girilmemiş olanlar.',
     online: 'Online talep olarak gelen, henüz değerlendirmeye alınmamış fırsatlar.',
-    kapali: 'Başarılı ya da başarısız olarak kapatılmış fırsatlar.',
+    basarili: 'Başarılı olarak kapatılmış (kazanılan) fırsatlar.',
+    basarisiz: 'Başarısız olarak kapatılmış (kaybedilen) fırsatlar.',
     tumu: 'Bütün fırsatlar.'
   };
   function filtre(f) {
     durum.filtre = f;
-    ['takip', 'devam', 'online', 'kapali', 'tumu'].forEach(function (x) { $('f-' + x).classList.toggle('aktif', x === f); });
+    ['takip', 'online', 'basarili', 'basarisiz', 'tumu'].forEach(function (x) { $('f-' + x).classList.toggle('aktif', x === f); });
     $('filtreAciklama').textContent = FILTRE_ACIKLAMA[f];
     firsatListesi();
   }
@@ -528,9 +527,9 @@
     var l = V.firsatlar.filter(benimMi);
     if (durum.filtre === 'takip') l = l.filter(function (f) { return acikMi(f) && (!f.sonrakiTarih || f.sonrakiTarih <= b); })
       .sort(function (x, y) { return (x.sonrakiTarih || '9') < (y.sonrakiTarih || '9') ? -1 : 1; });
-    else if (durum.filtre === 'devam') l = l.filter(acikMi);
     else if (durum.filtre === 'online') l = l.filter(onlineMi);
-    else if (durum.filtre === 'kapali') l = l.filter(kapaliMi);
+    else if (durum.filtre === 'basarili') l = l.filter(function (f) { return f.basarim === 'Başarılı'; });
+    else if (durum.filtre === 'basarisiz') l = l.filter(function (f) { return f.basarim === 'Başarısız'; });
     if (q) l = l.filter(function (f) { return eslesir(f.id + ' ' + f.firma + ' ' + f.konu + ' ' + f.kisi, q); });
     l = l.slice(0, 80);
     $('firsatListe').innerHTML = l.map(function (f) {
