@@ -1,6 +1,6 @@
 // Uygulama kabuğunu önbellekte tutar: açılış hızlı olur, güncelleme varsa ağdan alınır.
 // Veri istekleri (script.google.com) önbelleğe alınmaz.
-var ONBELLEK = 'crm-mobil-v19';
+var ONBELLEK = 'crm-mobil-v20';
 var KABUK = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {

@@ -557,6 +557,8 @@
     <button class="btn ikincil blok" id="tkFirsatBtn" onclick="tekliftenFirsata()">Fırsatı aç</button>
     <button class="btn ikincil blok" onclick="tekliftenFirmaya()">Firma kartı</button>
   </div>
+  <button class="btn tehlike blok gizli" id="tkSilBtn" onclick="teklifSil()" style="margin-top:22px">Teklifi sil</button>
+  <div class="kucuk gizli" id="tkSilNot" style="padding:6px 2px">Teklif kaydı silinir, PDF'i Drive çöp kutusuna gider (30 gün içinde geri alınabilir). Silinen satır "CRM Mobil Ayarlar > Silinen Teklifler" sayfasında saklanır.</div>
 </div>
 
 <!-- ================= PDF ÖNİZLEME ================= -->
@@ -1456,6 +1458,9 @@
     $('tkDuzeltBtn').classList.toggle('gizli', !duz);
     $('tkDuzeltNot').classList.toggle('gizli', duz || durumGrubu(t.durum) !== 'verildi');
     $('tkRevizeBtn').classList.toggle('gizli', ['verildi', 'red'].indexOf(durumGrubu(t.durum)) < 0);
+    var silinebilir = V.kullanici.yonetici || t.olusturan === V.kullanici.ad;
+    $('tkSilBtn').classList.toggle('gizli', !silinebilir); $('tkSilNot').classList.toggle('gizli', !silinebilir);
+    $('tkSilBtn').textContent = 'Teklifi sil'; tkSilOnay = false;
     tkPdf = null; mesaj('tkMesaj');
     $('teklifDetay').classList.remove('gizli'); $('teklifDetay').scrollTop = 0;
   }
@@ -1488,6 +1493,28 @@
     cagir('firsatGuncelle', { id: t.firsatId, basarim: basarim }, 'Kaydediliyor…', function (yeni) {
       firsatGuncelleYerel(yeni); teklifListesi();
       mesaj('tkMesaj', 'ok', 'Fırsat ' + yeni.id + ' "' + basarim + '" olarak kapatıldı.');
+    });
+  }
+  var tkSilOnay = false, tkSilZaman = null;
+  function teklifSil() {
+    var t = durum.teklifDetay, b = $('tkSilBtn');
+    if (!tkSilOnay) {
+      tkSilOnay = true;
+      b.textContent = t.kod + " ve PDF'i silinecek · Onay için tekrar dokunun";
+      clearTimeout(tkSilZaman);
+      tkSilZaman = setTimeout(function () { tkSilOnay = false; b.textContent = 'Teklifi sil'; }, 5000);
+      return;
+    }
+    tkSilOnay = false; clearTimeout(tkSilZaman); b.textContent = 'Teklifi sil';
+    cagir('teklifSil', { satir: t.satir, kod: t.kod }, 'Teklif siliniyor…', function (r) {
+      paneliKapat('teklifDetay');
+      V.teklifler = null;   // satır numaraları kaydı; liste yeniden yüklenir
+      ozetYukle();
+      if (!$('detay').classList.contains('gizli') && durum.detay) teklifleriCiz('dTeklifler', function (x) { return x.firsatId === durum.detay.id; });
+      if (!$('firmaDetay').classList.contains('gizli') && durum.firmaDetay) teklifleriCiz('fdTeklifler', function (x) { return x.firma === durum.firmaDetay.ad; });
+      if (durum.sekme === 'teklif') teklifListesi();
+      mesaj(aktifMesajKutusu() || 'teklifListeMesaj', 'ok', r.silinen + ' silindi. PDF: ' + r.pdf + '.' +
+        (r.oncekiSurum ? ' Önceki sürüm ' + r.oncekiSurum + ' yeniden "Teklif Verildi" oldu.' : ''));
     });
   }
   function tekliftenFirsata() { var id = durum.teklifDetay.firsatId; paneliKapat('teklifDetay'); detayAc(id); }
