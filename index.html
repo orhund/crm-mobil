@@ -30,7 +30,7 @@
   header h1 .kim { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--soluk); }
   .test { display: inline-block; font-size: 12px; font-weight: 600; color: #8a5a00; background: #fff3cd; border-radius: 6px; padding: 2px 6px; }
   .sekmeler { display: flex; background: var(--cizgi); border-radius: 10px; padding: 2px; }
-  .sekmeler button { flex: 1; border: 0; background: none; padding: 8px 2px; border-radius: 8px; font: inherit; font-size: 14px; color: var(--yazi); }
+  .sekmeler button { flex: 1; border: 0; background: none; padding: 8px 1px; border-radius: 8px; font: inherit; font-size: 13px; color: var(--yazi); min-width: 0; }
   .sekmeler button.aktif { background: var(--kart); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
   main { padding: 8px 16px calc(env(safe-area-inset-bottom) + 96px); }
   .bolum { margin: 18px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: var(--soluk); }
@@ -143,6 +143,7 @@
     <button id="sekme-firma" onclick="sekme('firma')">Firmalar</button>
     <button id="sekme-kisi" onclick="sekme('kisi')">Kişiler</button>
     <button id="sekme-teklif" onclick="sekme('teklif')">Teklif</button>
+    <button id="sekme-lisans" onclick="sekme('lisans')">Lisans</button>
     <button id="sekme-urun" onclick="sekme('urun')">Ürünler</button>
     <button id="sekme-ekip" class="gizli" onclick="sekme('ekip')">Ekip</button>
   </div>
@@ -159,6 +160,7 @@
       <div class="sayi online" onclick="filtre('online')"><b id="oOnline">–</b><span>Online talep</span></div>
       <div class="sayi" onclick="filtre('basarili')"><b id="oYil">–</b><span id="oYilAlt">Bu yıl kazanılan / kaybedilen</span></div>
       <div class="sayi"><b id="oTeklif">–</b><span id="oTeklifAlt">Bu ay teklif</span></div>
+      <div class="sayi bugun" onclick="sekme('lisans');lisansFiltre('yaklasan')"><b id="oLisans">–</b><span id="oLisansAlt">Lisans bakımı · 60 gün içinde biten</span></div>
     </div>
 
     <div class="bolum">Fırsatlarım</div>
@@ -262,6 +264,20 @@
     </div><!-- /teklifYeniAlani -->
   </section>
 
+  <!-- ================= LİSANSLAR ================= -->
+  <section id="lisans" class="gizli">
+    <div class="seg genis" style="margin-top:8px">
+      <button id="lf-yaklasan" class="aktif" onclick="lisansFiltre('yaklasan')">Yaklaşan</button>
+      <button id="lf-gecmis" onclick="lisansFiltre('gecmis')">Geçmiş</button>
+      <button id="lf-kontrol" onclick="lisansFiltre('kontrol')">Kontrol</button>
+      <button id="lf-tumu" onclick="lisansFiltre('tumu')">Tümü</button>
+    </div>
+    <div class="ara" style="margin-top:8px"><input id="lisansAra" type="search" placeholder="Firma, ürün ya da seri no…" autocomplete="off" oninput="lisansListesi()"></div>
+    <div class="kucuk" id="lisansAciklama" style="padding:6px 2px 0"></div>
+    <div id="lisansListe" class="liste uzun"></div>
+    <div id="lisansMesaj"></div>
+  </section>
+
   <!-- ================= ÜRÜNLER ================= -->
   <section id="urun" class="gizli">
     <div class="bolum">Yeni ürün</div>
@@ -312,6 +328,7 @@
   <button class="btn ikincil gizli" id="btnHesapla" onclick="hesapla()">Hesapla</button>
   <button class="btn ana gizli" id="btnOlustur" onclick="olustur()">Teklifi oluştur</button>
 </div>
+<div class="alt gizli" id="alt-lisans"><button class="btn ana" onclick="lisansAc(null)">+ Yeni lisans</button></div>
 <div class="alt gizli" id="alt-urun"><button class="btn ana" onclick="urunKaydet()">Ürünü kaydet</button></div>
 <div class="alt gizli" id="alt-ekip"><button class="btn ana" onclick="kullaniciEkle()">Kullanıcıyı ekle</button></div>
 </div><!-- /uygulama -->
@@ -445,6 +462,10 @@
   <div class="bolum">Teklifler</div>
   <div class="liste uzun" id="fdTeklifler" style="margin-top:0"></div>
 
+  <div class="bolum">Lisanslar</div>
+  <div class="liste uzun" id="fdLisanslar" style="margin-top:0"></div>
+  <button class="bag" onclick="firmadanLisans()">+ Lisans ekle</button>
+
   <div class="bolum">Görüşme ekle</div>
   <div class="kart">
     <div class="satir"><label>Tarih</label><input id="fgTarih" type="date"></div>
@@ -527,6 +548,40 @@
   </div>
 </div>
 
+<!-- ================= LİSANS DETAYI ================= -->
+<div id="lisansDetay" class="panel gizli" style="z-index:22">
+  <div class="panel-baslik"><button class="bag" onclick="paneliKapat('lisansDetay')">‹ Geri</button><h2 id="lsBaslik"></h2></div>
+  <div class="kucuk" id="lsAlt"></div>
+
+  <div class="bolum">Lisans</div>
+  <div class="kart">
+    <div class="satir"><label>Firma</label><input id="lsFirma" type="text" list="firmaAdlari" autocomplete="off" placeholder="Firma adı yazıp seçin" onchange="lsKisileriDoldur()"></div>
+    <div class="satir"><label>İlgili kişi</label><input id="lsKisi" type="text" list="lsKisiler" autocomplete="off"></div>
+    <div class="satir"><label>Ürün</label><input id="lsUrun" type="text" list="urunAdlari" autocomplete="off" placeholder="ör. ZWCAD Professional"></div>
+    <div class="satir"><label>Adet</label><input id="lsAdet" type="text" inputmode="numeric"></div>
+    <div class="satir"><label>Seri no</label><input id="lsSeri" type="text" autocomplete="off"></div>
+    <div class="satir"><label>Satış tarihi</label><input id="lsSatis" type="date" onchange="lsSatisDegisti()"></div>
+    <div class="satir"><label>Bakım bitiş</label><input id="lsBitis" type="date"></div>
+    <div class="satir"><label>Satış yetkilisi</label><select id="lsYetkili"></select></div>
+    <div class="satir"><label>Durum</label><select id="lsDurum"></select></div>
+    <div class="satir" style="align-items:flex-start"><label style="padding-top:10px">Not</label><textarea id="lsNot"></textarea></div>
+  </div>
+  <datalist id="urunAdlari"></datalist>
+  <datalist id="lsKisiler"></datalist>
+  <button class="btn ana blok" onclick="lisansKaydet()">Kaydet</button>
+  <div id="lsMesaj"></div>
+
+  <div id="lsIslemler">
+    <div class="bolum">Bakım yenileme</div>
+    <button class="btn ikincil blok" id="lsYenileBtn" onclick="lisansYenile()">Bakım yenilendi (+1 yıl)</button>
+    <button class="btn ikincil blok" id="lsFirsatBtn" onclick="lisansFirsat()">Yenileme fırsatı aç</button>
+    <div style="display:flex;gap:10px">
+      <button class="btn ikincil blok" id="lsKaynakBtn" onclick="lisanstanFirsata()">Satış fırsatı</button>
+      <button class="btn ikincil blok" onclick="lisanstanFirmaya()">Firma kartı</button>
+    </div>
+  </div>
+</div>
+
 <!-- ================= YENİ FİRMA ================= -->
 <div id="yeniFirma" class="panel gizli" style="z-index:21">
   <div class="panel-baslik"><button class="bag" onclick="paneliKapat('yeniFirma')">‹ Vazgeç</button><h2>Yeni firma</h2></div>
@@ -576,7 +631,7 @@
   var V = null;   // başlangıç verisi
   var durum = { sekme: 'firsat', filtre: 'takip', mod: 'firsat', firsat: null, firma: null, sepet: [], indirimTipi: 'yuzde', detay: null };
   var MAKS = 7;
-  var MESAJ_KUTUSU = { firsat: 'firsatMesaj', firma: 'firmaMesaj', kisi: 'kisiMesaj', teklif: 'teklifMesaj', urun: 'urunMesaj', ekip: 'ekipMesaj' };
+  var MESAJ_KUTUSU = { firsat: 'firsatMesaj', firma: 'firmaMesaj', kisi: 'kisiMesaj', teklif: 'teklifMesaj', lisans: 'lisansMesaj', urun: 'urunMesaj', ekip: 'ekipMesaj' };
   // Ekip yönetimi yalnızca geniş ekranda (bilgisayar) gösterilir; telefonda gizlidir.
   function genisEkran() { return window.matchMedia('(min-width: 700px)').matches; }
   var FIRMA_TIPLERI = ['Zayıf Aday', 'Aday Müşteri', 'Potansiyel Müşteri', 'Müşteri', 'Tedarikçi', 'Partner', 'Rakip'];
@@ -588,6 +643,7 @@
   function yukle(acik, yazi) { $('yukleniyorYazi').textContent = yazi || 'Yükleniyor…'; $('yukleniyor').classList.toggle('acik', acik); }
   function mesaj(kutu, tur, metin) { $(kutu).innerHTML = metin ? '<div class="mesaj ' + tur + '">' + esc(metin) + '</div>' : ''; }
   function aktifMesajKutusu() {
+    if (!$('lisansDetay').classList.contains('gizli')) return 'lsMesaj';
     if (!$('teklifDetay').classList.contains('gizli')) return 'tkMesaj';
     if (!$('yeniFirma').classList.contains('gizli')) return 'nfMesaj';
     if (!$('detay').classList.contains('gizli')) return 'detayMesaj';
@@ -621,7 +677,7 @@
 
   // ================= Eşleştirme =================
   function eslestirmeGoster(hata) {
-    ['uygulama', 'detay', 'yeniFirsat', 'firmaDetay', 'kisiDetay', 'yeniFirma', 'teklifDetay'].forEach(function (id) { $(id).classList.add('gizli'); });
+    ['uygulama', 'detay', 'yeniFirsat', 'firmaDetay', 'kisiDetay', 'yeniFirma', 'teklifDetay', 'lisansDetay'].forEach(function (id) { $(id).classList.add('gizli'); });
     $('eslestir').classList.remove('gizli');
     mesaj('eslestirMesaj', 'hata', hata || '');
   }
@@ -678,19 +734,24 @@
     secenekDoldur('nfTip', FIRMA_TIPLERI, null, '—');
     secenekDoldur('kgTip', L['Görüşme Tipi'], null, '— Seçiniz —');
     secenekDoldur('kgKonu', L['Konu'], null, '—');
-    filtre(durum.filtre); musteriListele(); urunTablosu(); firmaListesi(); kisiListesi();
+    V.lisanslar = v.lisanslar || [];
+    var lsYetkililer = k.yonetici ? (v.personel || []) : [k.ad];
+    secenekDoldur('lsYetkili', lsYetkililer, k.ad); $('lsYetkili').disabled = !k.yonetici;
+    secenekDoldur('lsDurum', v.lisansDurumlari || ['Aktif'], 'Aktif');
+    filtre(durum.filtre); musteriListele(); urunTablosu(); firmaListesi(); kisiListesi(); lisansListesi();
     ozetYukle();
   }
 
   function sekme(ad) {
     durum.sekme = ad;
-    ['firsat', 'firma', 'kisi', 'teklif', 'urun', 'ekip'].forEach(function (s) {
+    ['firsat', 'firma', 'kisi', 'teklif', 'lisans', 'urun', 'ekip'].forEach(function (s) {
       $(s).classList.toggle('gizli', s !== ad);
       $('alt-' + s).classList.toggle('gizli', s !== ad);
       $('sekme-' + s).classList.toggle('aktif', s === ad);
     });
     if (ad === 'ekip') ekipYukle();
     if (ad === 'teklif') teklifModu(durum.teklifMod || 'liste');
+    if (ad === 'lisans') lisansListesi();
     window.scrollTo(0, 0);
   }
   function paneliKapat(id) { $(id).classList.add('gizli'); }
@@ -704,6 +765,8 @@
       $('oYil').textContent = o.yilKazanilan + ' / ' + o.yilKaybedilen;
       $('oTeklif').textContent = o.ayTeklifSayisi;
       $('oTeklifAlt').textContent = 'Bu ay teklif · ' + para(o.ayTeklifTl);
+      $('oLisans').textContent = o.lisansYaklasan == null ? '–' : o.lisansYaklasan;
+      $('oLisansAlt').textContent = 'Lisans bakımı · 60 gün içinde biten' + (o.lisansGecmis ? ' · ' + o.lisansGecmis + ' geçmiş' : '');
     }).catch(function () {});
   }
 
@@ -856,6 +919,7 @@
     $('fgTarih').value = bugunIso(); $('fgTip').value = ''; $('fgKonu').value = ''; $('fgNot').value = ''; mesaj('fdMesaj');
     $('firmaDetay').classList.remove('gizli'); $('firmaDetay').scrollTop = 0;
     teklifleriCiz('fdTeklifler', function (t) { return t.firma === f.ad; });
+    lisanslariCiz('fdLisanslar', function (l) { return l.firma === f.ad; });
     $('fdGorusmeler').innerHTML = '<div class="kucuk" style="padding:12px 0">Yükleniyor…</div>';
     api('gorusmeler', { firma: f.ad }).then(function (l) { gorusmeleriCiz(l, 'fdGorusmeler'); })
       .catch(function () { $('fdGorusmeler').innerHTML = '<div class="kucuk" style="padding:12px 0">Görüşmeler yüklenemedi.</div>'; });
@@ -1133,6 +1197,145 @@
       mesaj('detayMesaj', 'ok', 'Fırsat oluşturuldu: ' + f.id);
     }).catch(function (e) { yukle(false); mesaj('yfMesaj', 'hata', e.message || e); });
   }
+
+
+  // ================= Lisanslar (kalıcı lisans + yıllık bakım) =================
+  var LISANS_FILTRE_ACIKLAMA = {
+    yaklasan: 'Bakımı 90 gün içinde bitecek lisanslar (en yakın üstte).',
+    gecmis: 'Bakımı bitmiş, henüz yenilenmemiş lisanslar.',
+    kontrol: 'Kabul edilen tekliflerden oluşturulan, bilgileri kontrol edilecek lisanslar.',
+    tumu: 'Bütün lisanslar.'
+  };
+  function lisansGun(l) { if (!l.bakimBitis) return null; return Math.round((new Date(l.bakimBitis) - new Date(bugunIso())) / 86400000); }
+  function lisansTakipte(l) { return l.durum === 'Aktif' || l.durum === 'Kontrol edilecek'; }
+  function lisansRozeti(l) {
+    if (!lisansTakipte(l)) return '<span class="rozet yok">' + esc(l.durum) + '</span>';
+    var g = lisansGun(l);
+    if (g == null) return '<span class="rozet yok">Tarih yok</span>';
+    if (g < 0) return '<span class="rozet gec">' + (-g) + ' gün geçti</span>';
+    if (g === 0) return '<span class="rozet gec">Bugün bitiyor</span>';
+    if (g <= 30) return '<span class="rozet bugun">' + g + ' gün</span>';
+    if (g <= 60) return '<span class="rozet">' + g + ' gün</span>';
+    return '<span class="rozet yok">' + trTarih(l.bakimBitis) + '</span>';
+  }
+  function lisansOgesi(l) {
+    return '<div class="oge" onclick="lisansAc(' + l.satir + ')"><div><b>' + esc(l.firma) + '</b><small>' +
+      esc(l.urun) + (l.adet ? ' × ' + esc(l.adet) : '') + (l.seriNo ? ' · ' + esc(l.seriNo) : '') +
+      '<br>Bakım bitiş: ' + (l.bakimBitis ? trTarih(l.bakimBitis) : '—') + (l.durum === 'Kontrol edilecek' ? ' · kontrol edilecek' : '') +
+      (l.yenilemeFirsati ? ' · fırsat ' + esc(l.yenilemeFirsati) : '') +
+      (V.kullanici.yonetici ? ' · ' + esc(l.yetkili) : '') + '</small></div>' + lisansRozeti(l) + '</div>';
+  }
+  function lisansFiltre(f) {
+    durum.lisansFiltre = f;
+    ['yaklasan', 'gecmis', 'kontrol', 'tumu'].forEach(function (x) { $('lf-' + x).classList.toggle('aktif', x === f); });
+    lisansListesi();
+  }
+  function lisansListesi() {
+    if (!V) return;
+    var f = durum.lisansFiltre || 'yaklasan', q = $('lisansAra').value.trim();
+    var l = (V.lisanslar || []).filter(function (x) { return !q || eslesir([x.firma, x.urun, x.seriNo, x.kisi, x.id].join(' '), q); });
+    var gun = function (x) { var g = lisansGun(x); return g == null ? 99999 : g; };
+    if (f === 'yaklasan') l = l.filter(function (x) { var g = lisansGun(x); return lisansTakipte(x) && g != null && g >= 0 && g <= 90; });
+    else if (f === 'gecmis') l = l.filter(function (x) { var g = lisansGun(x); return lisansTakipte(x) && g != null && g < 0; });
+    else if (f === 'kontrol') l = l.filter(function (x) { return x.durum === 'Kontrol edilecek'; });
+    l.sort(function (a, b) { return f === 'gecmis' ? gun(b) - gun(a) : gun(a) - gun(b); });
+    $('lisansAciklama').textContent = l.length + ' lisans · ' + LISANS_FILTRE_ACIKLAMA[f];
+    $('lisansListe').innerHTML = l.map(lisansOgesi).join('');
+  }
+  function lisanslariCiz(hedef, suzgec) {
+    var l = (V.lisanslar || []).filter(suzgec);
+    $(hedef).innerHTML = l.length ? l.map(lisansOgesi).join('') : '<div class="kucuk" style="padding:12px 14px">Kayıtlı lisans yok.</div>';
+  }
+  function lisansGuncelleYerel(y) {
+    var i = V.lisanslar.findIndex(function (x) { return x.satir === y.satir; });
+    if (i >= 0) V.lisanslar[i] = y; else V.lisanslar.push(y);
+    lisansListesi(); ozetYukle();
+    if (durum.firmaDetay && !$('firmaDetay').classList.contains('gizli')) lisanslariCiz('fdLisanslar', function (l) { return l.firma === durum.firmaDetay.ad; });
+  }
+  function lsDatalistleri() {
+    if (!$('firmaAdlari').options.length) $('firmaAdlari').innerHTML = V.firmalar.map(function (f) { return '<option value="' + esc(f.ad) + '">'; }).join('');
+    if (!$('urunAdlari').options.length) $('urunAdlari').innerHTML = V.urunler.map(function (u) { return '<option value="' + esc(u.ad) + '">'; }).join('');
+  }
+  function lsKisileriDoldur() {
+    $('lsKisiler').innerHTML = firmaKisileri($('lsFirma').value.trim()).map(function (k) { return '<option value="' + esc(k) + '">'; }).join('');
+  }
+  function lsSatisDegisti() {
+    var s = $('lsSatis').value;
+    if (s && !$('lsBitis').value) { var d = s.split('-'); $('lsBitis').value = (Number(d[0]) + 1) + '-' + d[1] + '-' + d[2]; }
+  }
+  // İki dokunuşla onay (iOS'ta tarayıcı onay kutusu kullanılmaz)
+  var lsOnay = null;
+  function lsOnayla(dugme, metin, islem) {
+    if (lsOnay === dugme) { lsOnay = null; islem(); return; }
+    lsOnay = dugme; var eski = $(dugme).textContent; $(dugme).textContent = metin;
+    setTimeout(function () { if (lsOnay === dugme) { lsOnay = null; $(dugme).textContent = eski; } }, 4000);
+  }
+  function lisansAc(satir, varsayilan) {
+    lsDatalistleri(); lsOnay = null;
+    var l = satir ? V.lisanslar.filter(function (x) { return x.satir === satir; })[0] : null;
+    if (satir && !l) return;
+    var d = l || varsayilan || {};
+    durum.lisans = l;
+    $('lsBaslik').textContent = l ? l.firma : 'Yeni lisans';
+    $('lsAlt').textContent = l ? [l.id, l.teklifKodu ? 'Teklif ' + l.teklifKodu : '', l.eklenme ? 'Eklenme ' + String(l.eklenme).split(' ')[0] : ''].filter(Boolean).join(' · ') : 'Kalıcı lisans; bakım yıllık yenilenir.';
+    $('lsFirma').value = d.firma || ''; $('lsKisi').value = d.kisi || ''; $('lsUrun').value = d.urun || ''; $('lsAdet').value = d.adet || '';
+    $('lsSeri').value = d.seriNo || ''; $('lsSatis').value = d.satisTarihi || (l ? '' : bugunIso()); $('lsBitis').value = d.bakimBitis || '';
+    $('lsNot').value = d.not || '';
+    secenekDoldur('lsYetkili', V.kullanici.yonetici ? (V.personel || []) : [V.kullanici.ad], d.yetkili || V.kullanici.ad);
+    secenekDoldur('lsDurum', V.lisansDurumlari, d.durum || 'Aktif');
+    if (!l) lsSatisDegisti();
+    lsKisileriDoldur();
+    $('lsIslemler').classList.toggle('gizli', !l);
+    if (l) {
+      $('lsYenileBtn').textContent = 'Bakım yenilendi (+1 yıl)';
+      $('lsFirsatBtn').textContent = l.yenilemeFirsati ? 'Yenileme fırsatını aç (' + l.yenilemeFirsati + ')' : 'Yenileme fırsatı aç';
+      $('lsKaynakBtn').classList.toggle('gizli', !(l.firsatId && firsatBul(l.firsatId)));
+    }
+    mesaj('lsMesaj');
+    $('lisansDetay').classList.remove('gizli'); $('lisansDetay').scrollTop = 0;
+  }
+  function lisansFormu() {
+    return { firma: $('lsFirma').value.trim(), kisi: $('lsKisi').value.trim(), urun: $('lsUrun').value.trim(), adet: $('lsAdet').value.trim(),
+      seriNo: $('lsSeri').value.trim(), satisTarihi: $('lsSatis').value, bakimBitis: $('lsBitis').value, yetkili: $('lsYetkili').value,
+      durum: $('lsDurum').value, not: $('lsNot').value.trim() };
+  }
+  function lisansKaydet() {
+    var v = lisansFormu(), l = durum.lisans;
+    if (!v.firma) { mesaj('lsMesaj', 'hata', 'Firma seçin.'); return; }
+    if (!V.firmalar.some(function (f) { return f.ad === v.firma; })) { mesaj('lsMesaj', 'hata', 'Firma listede yok. Önce Firmalar sekmesinden ekleyin.'); return; }
+    if (!v.urun) { mesaj('lsMesaj', 'hata', 'Ürün girin.'); return; }
+    if (!v.bakimBitis) { mesaj('lsMesaj', 'hata', 'Bakım bitiş tarihini girin.'); return; }
+    if (v.adet && !/^\d+$/.test(v.adet)) { mesaj('lsMesaj', 'hata', 'Adet sayı olmalı.'); return; }
+    if (l) { v.satir = l.satir; v.id = l.id; }
+    cagir(l ? 'lisansGuncelle' : 'lisansEkle', v, 'Kaydediliyor…', function (y) {
+      lisansGuncelleYerel(y); lisansAc(y.satir);
+      mesaj('lsMesaj', 'ok', l ? 'Lisans güncellendi.' : 'Lisans eklendi: ' + y.id);
+    });
+  }
+  function lisansYenile() {
+    var l = durum.lisans;
+    var yeni = l.bakimBitis ? (Number(l.bakimBitis.slice(0, 4)) + 1) + l.bakimBitis.slice(4) : '';
+    lsOnayla('lsYenileBtn', 'Bitiş ' + (yeni ? trTarih(yeni) : '1 yıl sonrası') + ' olacak · Onay için tekrar dokunun', function () {
+      cagir('lisansYenile', { satir: l.satir, id: l.id }, 'Kaydediliyor…', function (y) {
+        lisansGuncelleYerel(y); lisansAc(y.satir);
+        mesaj('lsMesaj', 'ok', 'Bakım yenilendi. Yeni bitiş: ' + trTarih(y.bakimBitis));
+      });
+    });
+  }
+  function lisansFirsat() {
+    var l = durum.lisans;
+    if (l.yenilemeFirsati) { if (firsatBul(l.yenilemeFirsati)) { paneliKapat('lisansDetay'); detayAc(l.yenilemeFirsati); } else mesaj('lsMesaj', 'hata', 'Fırsat listede bulunamadı: ' + l.yenilemeFirsati); return; }
+    lsOnayla('lsFirsatBtn', 'Yeni fırsat açılacak · Onay için tekrar dokunun', function () {
+      cagir('lisansFirsat', { satir: l.satir, id: l.id }, 'Fırsat açılıyor…', function (r) {
+        lisansGuncelleYerel(r.lisans); firsatGuncelleYerel(r.firsat);
+        paneliKapat('lisansDetay'); detayAc(r.firsat.id);
+        mesaj('detayMesaj', 'ok', 'Yenileme fırsatı açıldı: ' + r.firsat.id + '. Takip tarihi bugün olarak ayarlandı.');
+      });
+    });
+  }
+  function lisanstanFirsata() { var id = durum.lisans.firsatId; paneliKapat('lisansDetay'); detayAc(id); }
+  function lisanstanFirmaya() { var ad = durum.lisans.firma; paneliKapat('lisansDetay'); firmaAcAdla(ad); }
+  function firmadanLisans() { lisansAc(null, { firma: durum.firmaDetay.ad }); }
 
   // ================= Mevcut teklifler =================
   var TEKLIF_DURUMLARI = ['Teklif Verildi', 'Kabul edildi', 'Reddedildi', 'Online Talep'];
