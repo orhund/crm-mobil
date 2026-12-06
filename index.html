@@ -223,7 +223,7 @@
     </div>
 
     <div id="teklifYeniAlani" class="gizli">
-    <div id="duzeltBandi" class="bant gizli"><div>Düzeltiliyor: <b id="duzeltKod"></b><br><span class="kucuk">Teklif kodu aynı kalır, eski PDF çöp kutusuna gider.</span></div><button class="bag" onclick="duzeltVazgec()">Vazgeç</button></div>
+    <div id="duzeltBandi" class="bant gizli"><div><span id="duzeltBaslik">Düzeltiliyor:</span> <b id="duzeltKod"></b><br><span class="kucuk" id="duzeltAciklama"></span></div><button class="bag" onclick="duzeltVazgec()">Vazgeç</button></div>
     <div class="bolum">Müşteri</div>
     <div id="musteriSecili" class="secili gizli">
       <div><b id="musteriBaslik"></b><span class="kucuk" id="musteriAlt"></span></div>
@@ -543,6 +543,7 @@
 
   <button class="pdf" id="tkPdfBtn" onclick="teklifPdfPaylas()">PDF'i paylaş / kaydet</button>
   <button class="btn ikincil blok gizli" id="tkDuzeltBtn" onclick="teklifDuzeltBasla()">Hatalıysa düzelt</button>
+  <button class="btn ikincil blok gizli" id="tkRevizeBtn" onclick="teklifRevizeBasla()">Revize et (yeni sürüm)</button>
   <div class="kucuk gizli" id="tkDuzeltNot" style="padding:6px 2px">Yalnızca bugün oluşturulan ve henüz yanıt gelmemiş teklifler düzeltilebilir.</div>
 
   <div class="bolum">Durum</div>
@@ -1362,7 +1363,7 @@
   function firmadanLisans() { lisansAc(null, { firma: durum.firmaDetay.ad }); }
 
   // ================= Mevcut teklifler =================
-  var TEKLIF_DURUMLARI = ['Teklif Verildi', 'Kabul edildi', 'Reddedildi', 'Online Talep'];
+  var TEKLIF_DURUMLARI = ['Teklif Verildi', 'Kabul edildi', 'Reddedildi', 'Online Talep', 'Revize edildi', 'İptal'];
   var teklifYukleniyor = null;
   function teklifleriYukle() {
     if (V.teklifler) return Promise.resolve(V.teklifler);
@@ -1381,6 +1382,8 @@
   }
   function durumGrubu(d) {
     d = kucuk(d);
+    if (d.indexOf('revize') >= 0) return 'revize';
+    if (d.indexOf('iptal') >= 0) return 'iptal';
     if (d.indexOf('kabul') >= 0) return 'kabul';
     if (d.indexOf('red') >= 0) return 'red';
     if (d.indexOf('online') >= 0) return 'online';
@@ -1395,7 +1398,7 @@
     return !f || acikMi(f);
   }
   function teklifRozeti(t) {
-    var g = durumGrubu(t.durum), cls = { kabul: 'kazanildi', red: 'kaybedildi', online: 'online', verildi: '' }[g];
+    var g = durumGrubu(t.durum), cls = { kabul: 'kazanildi', red: 'kaybedildi', online: 'online', verildi: '', revize: 'yok', iptal: 'yok' }[g];
     if (teklifBekliyor(t)) return '<span class="rozet bugun">' + teklifGun(t) + ' gündür bekliyor</span>';
     return '<span class="rozet ' + cls + '">' + esc(t.durum || 'Teklif Verildi') + '</span>';
   }
@@ -1440,7 +1443,10 @@
     $('tkAlt').textContent = t.kod + ' · ' + t.tarih + (tg != null && durumGrubu(t.durum) === 'verildi' ? ' · ' + tg + ' gün önce verildi' : '');
     var satirH = function (et, deger) { return deger ? '<div class="toplam"><span class="kucuk">' + et + '</span><span style="text-align:right">' + deger + '</span></div>' : ''; };
     $('tkBilgi').innerHTML = satirH('Konu', esc(t.konu)) + satirH('Tutar', esc(t.fiyat) + ' ' + esc(t.kur)) + satirH('TL karşılık', t.tl ? esc(t.tl) + ' ₺' : '') +
-      satirH('İlgili kişi', esc(t.kisi)) + satirH('Satış yetkilisi', esc(t.yetkili)) + satirH('Fırsat', esc(t.firsatId)) + satirH('Oluşturan', esc(t.olusturan));
+      satirH('İlgili kişi', esc(t.kisi)) + satirH('Satış yetkilisi', esc(t.yetkili)) + satirH('Fırsat', esc(t.firsatId)) + satirH('Oluşturan', esc(t.olusturan)) +
+      satirH('Sürümler', teklifSurumleri(t).map(function (x) {
+        return x.satir === t.satir ? '<b>' + esc(surumEtiketi(x.kod)) + '</b>' : '<a href="#" onclick="teklifAc(' + x.satir + ');return false">' + esc(surumEtiketi(x.kod)) + '</a>';
+      }).join(' · '));
     var urunler = String(t.urunler || '').split(/\n|,(?=\S)/).map(function (u) { return u.trim(); }).filter(Boolean);
     $('tkUrunler').innerHTML = urunler.length ? urunler.map(function (u) { return '<div class="toplam"><span>' + esc(u) + '</span></div>'; }).join('') : '<div class="kucuk" style="padding:12px 0">Ürün bilgisi yok.</div>';
     secenekDoldur('tkDurum', TEKLIF_DURUMLARI, t.durum || 'Teklif Verildi'); $('tkDurum').value = t.durum || 'Teklif Verildi';
@@ -1449,6 +1455,7 @@
     var duz = teklifDuzeltilebilir(t);
     $('tkDuzeltBtn').classList.toggle('gizli', !duz);
     $('tkDuzeltNot').classList.toggle('gizli', duz || durumGrubu(t.durum) !== 'verildi');
+    $('tkRevizeBtn').classList.toggle('gizli', ['verildi', 'red'].indexOf(durumGrubu(t.durum)) < 0);
     tkPdf = null; mesaj('tkMesaj');
     $('teklifDetay').classList.remove('gizli'); $('teklifDetay').scrollTop = 0;
   }
@@ -1569,7 +1576,7 @@
       firsatId: durum.firsat ? durum.firsat.id : '', firma: durum.firma || '', kisi: $('tkKisi').value, yetkili: $('yetkili').value,
       urunler: durum.sepet.map(function (s) { return { ad: s.ad, adet: s.adet }; }),
       indirim: ind, kdv: sayi($('kdv').value), teklifKuru: $('teklifKuru').value, formTipi: $('formTipi').value, kendimeGonder: $('kendime').checked,
-      sabitKod: durum.duzelt ? durum.duzelt.kod : '',
+      sabitKod: durum.duzelt ? (durum.duzelt.yeniKod || durum.duzelt.kod) : '',
       // Teklifler > Teklif Verisi sütununa yazılır; düzeltmede form bununla doldurulur
       form: { urunler: durum.sepet.map(function (s) { return { ad: s.ad, adet: s.adet }; }), indirim: $('indirim').value.trim(), indirimTipi: durum.indirimTipi,
         kdv: $('kdv').value.trim(), teklifKuru: $('teklifKuru').value, formTipi: $('formTipi').value, kisi: $('tkKisi').value, yetkili: $('yetkili').value }
@@ -1621,15 +1628,17 @@
     onayBekliyor = false; clearTimeout(onayZamanlayici); b.textContent = olusturEtiketi();
     olusturGercek();
   }
-  function olusturEtiketi() { return durum.duzelt ? 'Düzeltmeyi kaydet' : 'Teklifi oluştur'; }
+  function olusturEtiketi() { return !durum.duzelt ? 'Teklifi oluştur' : durum.duzelt.mod === 'revize' ? 'Revizyonu oluştur' : 'Düzeltmeyi kaydet'; }
   function olusturGercek() {
     var gonder = istek(), dz = durum.duzelt;
-    var islem = dz ? 'teklifDuzelt' : 'olustur', veri = dz ? { satir: dz.satir, kod: dz.kod, teklif: gonder } : gonder;
-    cagir(islem, veri, dz ? 'Teklif düzeltiliyor…' : 'Teklif oluşturuluyor…', function (r) {
+    var rev = dz && dz.mod === 'revize';
+    var islem = !dz ? 'olustur' : rev ? 'teklifRevize' : 'teklifDuzelt', veri = dz ? { satir: dz.satir, kod: dz.kod, teklif: gonder } : gonder;
+    cagir(islem, veri, !dz ? 'Teklif oluşturuluyor…' : rev ? 'Revizyon oluşturuluyor…' : 'Teklif düzeltiliyor…', function (r) {
       paneliKapat('onizleme');
       sonucGoster(r); ozetYukle(); V.teklifler = null;   // liste bir sonraki açılışta yenilenir
       if (dz) duzeltModuKapat();
-      mesaj('teklifMesaj', 'ok', (dz ? 'Teklif düzeltildi; kod aynı kaldı (' + dz.kod + '), eski PDF çöp kutusuna taşındı.' : 'Teklif oluşturuldu ve Teklifler sayfasına kaydedildi.') +
+      mesaj('teklifMesaj', 'ok', (rev ? 'Revize teklif oluşturuldu: ' + r.yeniKod + '. Önceki sürüm (' + dz.kod + ') "Revize edildi" olarak işaretlendi.' :
+        dz ? 'Teklif düzeltildi; kod aynı kaldı (' + dz.kod + '), eski PDF çöp kutusuna taşındı.' : 'Teklif oluşturuldu ve Teklifler sayfasına kaydedildi.') +
         (gonder.kendimeGonder ? ' PDF e-postanıza gönderildi.' : ''));
     });
   }
@@ -1670,7 +1679,7 @@
   function onizlemeAc(r) {
     $('onzSayfalar').classList.remove('buyuk');
     $('onzSayfalar').innerHTML = '<div class="kucuk" style="padding:12px 0">Sayfalar çiziliyor…</div>';
-    $('onzAlt').textContent = (durum.duzelt ? 'Düzeltme önizlemesi · ' : '') + r.ozet.kod + ' · Bu PDF henüz kaydedilmedi. Yakınlaştırmak için sayfaya dokunun.';
+    $('onzAlt').textContent = (durum.duzelt ? (durum.duzelt.mod === 'revize' ? 'Revizyon önizlemesi · ' : 'Düzeltme önizlemesi · ') : '') + r.ozet.kod + ' · Bu PDF henüz kaydedilmedi. Yakınlaştırmak için sayfaya dokunun.';
     $('onzKaydet').textContent = olusturEtiketi();
     mesaj('onzMesaj');
     $('onizleme').classList.remove('gizli'); $('onizleme').scrollTop = 0;
@@ -1686,11 +1695,26 @@
     return durumGrubu(t.durum) === 'verildi' && trIso(t.tarih) === bugunIso() &&
       (V.kullanici.yonetici || t.olusturan === V.kullanici.ad);
   }
-  function teklifDuzeltBasla() {
+  // Sürümler: aynı kök koda (…-R1, -R2 hariç) sahip teklifler
+  function kokKod(kod) { return String(kod || '').replace(/-R\d+$/, ''); }
+  function surumEtiketi(kod) { var m = String(kod).match(/-R(\d+)$/); return m ? 'R' + m[1] : 'İlk'; }
+  function teklifSurumleri(t) {
+    var kok = kokKod(t.kod);
+    var l = (V.teklifler || []).filter(function (x) { return kokKod(x.kod) === kok; });
+    return l.length > 1 ? l.sort(function (a, b) { return a.satir - b.satir; }) : [];
+  }
+  function sonrakiRevizyon(t) {
+    var kok = kokKod(t.kod), n = 0;
+    (V.teklifler || []).forEach(function (x) { var m = String(x.kod).match(/-R(\d+)$/); if (m && kokKod(x.kod) === kok) n = Math.max(n, Number(m[1])); });
+    return kok + '-R' + (n + 1);
+  }
+  function teklifDuzeltBasla() { teklifFormaYukle('duzelt'); }
+  function teklifRevizeBasla() { teklifFormaYukle('revize'); }
+  function teklifFormaYukle(mod) {
     var t = durum.teklifDetay, f = null;
     try { f = t.form ? JSON.parse(t.form) : null; } catch (e) { f = null; }
     paneliKapat('teklifDetay');
-    durum.duzelt = { satir: t.satir, kod: t.kod };
+    durum.duzelt = { satir: t.satir, kod: t.kod, mod: mod, yeniKod: mod === 'revize' ? sonrakiRevizyon(t) : '' };
     durum.teklifMod = 'yeni'; sekme('teklif');
     if (t.firsatId && firsatBul(t.firsatId)) firsatSec(t.firsatId);
     else { durum.firsat = null; durum.firma = t.firma; musteriGoster(t.firma, 'Fırsatsız teklif', t.kisi); }
@@ -1709,10 +1733,13 @@
     var kisi = (f && f.kisi) || t.kisi;
     if (kisi) { if (![].some.call($('tkKisi').options, function (o) { return o.value === kisi; })) $('tkKisi').insertAdjacentHTML('beforeend', '<option>' + esc(kisi) + '</option>'); $('tkKisi').value = kisi; }
     sepetCiz(); sonucSifirla();
-    $('duzeltKod').textContent = t.kod; $('duzeltBandi').classList.remove('gizli');
+    $('duzeltBaslik').textContent = mod === 'revize' ? 'Revize ediliyor:' : 'Düzeltiliyor:';
+    $('duzeltKod').textContent = mod === 'revize' ? t.kod + ' → ' + durum.duzelt.yeniKod : t.kod;
+    $('duzeltAciklama').textContent = mod === 'revize' ? 'Yeni sürüm oluşturulur; önceki teklif "Revize edildi" olur.' : 'Teklif kodu aynı kalır, eski PDF çöp kutusuna gider.';
+    $('duzeltBandi').classList.remove('gizli');
     $('musteriDegistir').classList.add('gizli');
     $('btnOlustur').textContent = olusturEtiketi();
-    mesaj('teklifMesaj', f ? 'ok' : 'hata', f ? 'Teklif bilgileri forma yüklendi. Hatayı düzeltip "Hesapla" ile önizleyin.' :
+    mesaj('teklifMesaj', f ? 'ok' : 'hata', f ? (mod === 'revize' ? 'Teklif bilgileri forma yüklendi. Değişiklikleri yapıp "Hesapla" ile önizleyin.' : 'Teklif bilgileri forma yüklendi. Hatayı düzeltip "Hesapla" ile önizleyin.') :
       'Bu teklif eski yöntemle kaydedildiği için adet ve indirim bilgisi yok. Ürün adetlerini ve indirimi kontrol edin.');
     window.scrollTo(0, 0);
   }
