@@ -73,7 +73,7 @@
   .seg button { border: 0; background: none; color: var(--ana); font: inherit; font-size: 14px; padding: 6px 10px; }
   .seg button.aktif { background: var(--ana); color: #fff; }
   .seg.genis { display: flex; width: 100%; }
-  .seg.genis button { flex: 1; }
+  .seg.genis button { flex: 1; padding: 6px 2px; min-width: 0; }
   .alt { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--bg);
     border-top: 1px solid var(--cizgi); padding: 10px 16px calc(env(safe-area-inset-bottom) + 10px); display: flex; gap: 10px; }
   .btn { flex: 1; border: 0; border-radius: 12px; padding: 14px; font: inherit; font-weight: 600; font-size: 17px; }
@@ -160,6 +160,7 @@
       <div class="sayi online" onclick="filtre('online')"><b id="oOnline">–</b><span>Online talep</span></div>
       <div class="sayi" onclick="filtre('basarili')"><b id="oYil">–</b><span id="oYilAlt">Bu yıl kazanılan / kaybedilen</span></div>
       <div class="sayi"><b id="oTeklif">–</b><span id="oTeklifAlt">Bu ay teklif</span></div>
+      <div class="sayi" onclick="bekleyenTekliflereGit()"><b id="oTeklifBekleyen">–</b><span>Yanıt bekleyen teklif (7+ gün)</span></div>
       <div class="sayi bugun" onclick="sekme('lisans');lisansFiltre('yaklasan')"><b id="oLisans">–</b><span id="oLisansAlt">Lisans bakımı · 60 gün içinde biten</span></div>
     </div>
 
@@ -205,6 +206,7 @@
       <div class="ara" style="margin-top:8px"><input id="teklifAra" type="search" placeholder="Firma, teklif kodu, ürün ya da kişi…" autocomplete="off" oninput="teklifListesi()"></div>
       <div class="seg genis" style="margin-top:8px">
         <button id="td-tumu" class="aktif" onclick="teklifDurumFiltre('tumu')">Tümü</button>
+        <button id="td-bekleyen" onclick="teklifDurumFiltre('bekleyen')">Bekleyen</button>
         <button id="td-verildi" onclick="teklifDurumFiltre('verildi')">Verildi</button>
         <button id="td-kabul" onclick="teklifDurumFiltre('kabul')">Kabul</button>
         <button id="td-red" onclick="teklifDurumFiltre('red')">Red</button>
@@ -765,6 +767,7 @@
       $('oYil').textContent = o.yilKazanilan + ' / ' + o.yilKaybedilen;
       $('oTeklif').textContent = o.ayTeklifSayisi;
       $('oTeklifAlt').textContent = 'Bu ay teklif · ' + para(o.ayTeklifTl);
+      $('oTeklifBekleyen').textContent = o.teklifBekleyen == null ? '–' : o.teklifBekleyen;
       $('oLisans').textContent = o.lisansYaklasan == null ? '–' : o.lisansYaklasan;
       $('oLisansAlt').textContent = 'Lisans bakımı · 60 gün içinde biten' + (o.lisansGecmis ? ' · ' + o.lisansGecmis + ' geçmiş' : '');
     }).catch(function () {});
@@ -1362,10 +1365,20 @@
     if (d.indexOf('online') >= 0) return 'online';
     return 'verildi';
   }
+  // Teklif hatırlatması: "Teklif Verildi" olup 7-60 gündür yanıt bekleyen, fırsatı kapanmamış teklifler
+  function teklifGun(t) { var i = trIso(t.tarih); return i ? Math.round((new Date(bugunIso()) - new Date(i)) / 86400000) : null; }
+  function teklifBekliyor(t) {
+    if (durumGrubu(t.durum) !== 'verildi') return false;
+    var g = teklifGun(t); if (g == null || g < 7 || g > 60) return false;
+    var f = t.firsatId && firsatBul(t.firsatId);
+    return !f || acikMi(f);
+  }
   function teklifRozeti(t) {
     var g = durumGrubu(t.durum), cls = { kabul: 'kazanildi', red: 'kaybedildi', online: 'online', verildi: '' }[g];
+    if (teklifBekliyor(t)) return '<span class="rozet bugun">' + teklifGun(t) + ' gündür bekliyor</span>';
     return '<span class="rozet ' + cls + '">' + esc(t.durum || 'Teklif Verildi') + '</span>';
   }
+  function bekleyenTekliflereGit() { sekme('teklif'); teklifModu('liste'); teklifDurumFiltre('bekleyen'); }
   function teklifOgesi(t) {
     return '<div class="oge" onclick="teklifAc(' + t.satir + ')"><div><b>' + esc(t.firma) + '</b><small>' +
       esc(t.kod) + ' · ' + esc(t.tarih) + '<br>' + esc(t.konu) + ' · ' + esc(t.fiyat) + ' ' + esc(t.kur) +
@@ -1373,7 +1386,7 @@
   }
   function teklifDurumFiltre(f) {
     durum.teklifFiltre = f;
-    ['tumu', 'verildi', 'kabul', 'red', 'online'].forEach(function (x) { $('td-' + x).classList.toggle('aktif', x === f); });
+    ['tumu', 'bekleyen', 'verildi', 'kabul', 'red', 'online'].forEach(function (x) { $('td-' + x).classList.toggle('aktif', x === f); });
     teklifListesi();
   }
   function teklifListesi() {
@@ -1385,9 +1398,10 @@
     }
     var q = $('teklifAra').value.trim(), f = durum.teklifFiltre || 'tumu';
     var l = V.teklifler.filter(function (t) {
-      return (f === 'tumu' || durumGrubu(t.durum) === f) && (!q || eslesir([t.firma, t.kod, t.urunler, t.kisi, t.konu, t.firsatId].join(' '), q));
+      return (f === 'tumu' || (f === 'bekleyen' ? teklifBekliyor(t) : durumGrubu(t.durum) === f)) && (!q || eslesir([t.firma, t.kod, t.urunler, t.kisi, t.konu, t.firsatId].join(' '), q));
     });
-    $('teklifAciklama').textContent = l.length + ' teklif' + (l.length > 100 ? ' · ilk 100 gösteriliyor, aramayla daraltın' : '');
+    $('teklifAciklama').textContent = l.length + ' teklif' + (l.length > 100 ? ' · ilk 100 gösteriliyor, aramayla daraltın' : '') +
+      (f === 'bekleyen' ? ' · 7-60 gündür yanıt bekleyen, fırsatı kapanmamış teklifler. Müşteriyi arayıp durumu güncelleyin.' : '');
     $('teklifListe').innerHTML = l.slice(0, 100).map(teklifOgesi).join('');
   }
   function teklifleriCiz(hedef, suzgec) {
@@ -1401,7 +1415,8 @@
     var t = (V.teklifler || []).filter(function (x) { return x.satir === satir; })[0]; if (!t) return;
     durum.teklifDetay = t;
     $('tkFirma').textContent = t.firma;
-    $('tkAlt').textContent = t.kod + ' · ' + t.tarih;
+    var tg = teklifGun(t);
+    $('tkAlt').textContent = t.kod + ' · ' + t.tarih + (tg != null && durumGrubu(t.durum) === 'verildi' ? ' · ' + tg + ' gün önce verildi' : '');
     var satirH = function (et, deger) { return deger ? '<div class="toplam"><span class="kucuk">' + et + '</span><span style="text-align:right">' + deger + '</span></div>' : ''; };
     $('tkBilgi').innerHTML = satirH('Konu', esc(t.konu)) + satirH('Tutar', esc(t.fiyat) + ' ' + esc(t.kur)) + satirH('TL karşılık', t.tl ? esc(t.tl) + ' ₺' : '') +
       satirH('İlgili kişi', esc(t.kisi)) + satirH('Satış yetkilisi', esc(t.yetkili)) + satirH('Fırsat', esc(t.firsatId)) + satirH('Oluşturan', esc(t.olusturan));
@@ -1427,7 +1442,21 @@
     var t = durum.teklifDetay;
     cagir('teklifDurum', { satir: t.satir, kod: t.kod, durum: $('tkDurum').value }, 'Kaydediliyor…', function (y) {
       Object.keys(y).forEach(function (a) { t[a] = y[a]; });
-      teklifListesi(); mesaj('tkMesaj', 'ok', 'Teklif durumu "' + t.durum + '" olarak kaydedildi.');
+      teklifListesi(); ozetYukle(); mesaj('tkMesaj', 'ok', 'Teklif durumu "' + t.durum + '" olarak kaydedildi.');
+      // Kabul / red sonrası bağlı fırsat hâlâ açıksa kapatmayı öner
+      var f = t.firsatId && firsatBul(t.firsatId), g = durumGrubu(t.durum);
+      if (f && acikMi(f) && (g === 'kabul' || g === 'red')) {
+        var b = g === 'kabul' ? 'Başarılı' : 'Başarısız';
+        $('tkMesaj').innerHTML += '<div class="mesaj ok" style="margin-top:8px">Bağlı fırsat ' + esc(f.id) + ' hâlâ "Görüşülüyor".' +
+          '<button class="btn ' + (g === 'kabul' ? 'ana' : 'tehlike') + ' blok" onclick="tekliftenFirsatKapat(&quot;' + b + '&quot;)">Fırsatı "' + b + '" olarak kapat</button></div>';
+      }
+    });
+  }
+  function tekliftenFirsatKapat(basarim) {
+    var t = durum.teklifDetay;
+    cagir('firsatGuncelle', { id: t.firsatId, basarim: basarim }, 'Kaydediliyor…', function (yeni) {
+      firsatGuncelleYerel(yeni); teklifListesi();
+      mesaj('tkMesaj', 'ok', 'Fırsat ' + yeni.id + ' "' + basarim + '" olarak kapatıldı.');
     });
   }
   function tekliftenFirsata() { var id = durum.teklifDetay.firsatId; paneliKapat('teklifDetay'); detayAc(id); }
