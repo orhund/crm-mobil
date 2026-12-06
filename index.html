@@ -137,7 +137,7 @@
 
 <div id="uygulama" class="gizli">
 <header>
-  <h1>CRM Mobil <span class="test">TEST</span><span class="kim" id="kim"></span></h1>
+  <h1>CRM Mobil <span class="test" id="testRozet">TEST</span><span class="kim" id="kim"></span></h1>
   <div class="sekmeler">
     <button id="sekme-firsat" class="aktif" onclick="sekme('firsat')">Fırsatlar</button>
     <button id="sekme-firma" onclick="sekme('firma')">Firmalar</button>
@@ -652,6 +652,7 @@
     V = v;
     var k = v.kullanici, L = v.listeler || {};
     $('kim').textContent = k.ad + (k.yonetici ? ' · yönetici' : '');
+    $('testRozet').classList.toggle('gizli', v.mod === 'canli');
     $('sekme-ekip').classList.toggle('gizli', !(k.yonetici && genisEkran()));
     // Teklif
     var yetkililer = k.yonetici ? (v.personel || []) : [k.ad];
