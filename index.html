@@ -241,7 +241,7 @@
     </div>
 
     <div class="kart" style="margin-top:10px">
-      <div class="satir"><label>İlgili kişi</label><select id="kisi"><option value="">— Seçiniz —</option></select></div>
+      <div class="satir"><label>İlgili kişi</label><select id="tkKisi"><option value="">— Seçiniz —</option></select></div>
       <div class="satir"><label>Satış yetkilisi</label><select id="yetkili"></select></div>
     </div>
 
@@ -1519,7 +1519,7 @@
     $('musteriSecili').classList.remove('gizli'); $('musteriAra').classList.add('gizli');
     var adlar = firmaKisileri(durum.firma);
     if (onerilenKisi && adlar.indexOf(onerilenKisi) < 0) adlar.unshift(onerilenKisi);
-    $('kisi').innerHTML = '<option value="">— Seçiniz —</option>' + adlar.map(function (a) { return '<option' + (a === onerilenKisi ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('');
+    $('tkKisi').innerHTML = '<option value="">— Seçiniz —</option>' + adlar.map(function (a) { return '<option' + (a === onerilenKisi ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('');
     sonucSifirla();
   }
   function musteriTemizle() {
@@ -1566,13 +1566,13 @@
     var ind = sayi($('indirim').value);
     if (ind !== '' && durum.indirimTipi === 'yuzde') ind = ind / 100;
     return {
-      firsatId: durum.firsat ? durum.firsat.id : '', firma: durum.firma || '', kisi: $('kisi').value, yetkili: $('yetkili').value,
+      firsatId: durum.firsat ? durum.firsat.id : '', firma: durum.firma || '', kisi: $('tkKisi').value, yetkili: $('yetkili').value,
       urunler: durum.sepet.map(function (s) { return { ad: s.ad, adet: s.adet }; }),
       indirim: ind, kdv: sayi($('kdv').value), teklifKuru: $('teklifKuru').value, formTipi: $('formTipi').value, kendimeGonder: $('kendime').checked,
       sabitKod: durum.duzelt ? durum.duzelt.kod : '',
       // Teklifler > Teklif Verisi sütununa yazılır; düzeltmede form bununla doldurulur
       form: { urunler: durum.sepet.map(function (s) { return { ad: s.ad, adet: s.adet }; }), indirim: $('indirim').value.trim(), indirimTipi: durum.indirimTipi,
-        kdv: $('kdv').value.trim(), teklifKuru: $('teklifKuru').value, formTipi: $('formTipi').value, kisi: $('kisi').value, yetkili: $('yetkili').value }
+        kdv: $('kdv').value.trim(), teklifKuru: $('teklifKuru').value, formTipi: $('formTipi').value, kisi: $('tkKisi').value, yetkili: $('yetkili').value }
     };
   }
   function kontrol() {
@@ -1707,7 +1707,7 @@
       if (f.yetkili && !$('yetkili').disabled) $('yetkili').value = f.yetkili;
     } else { $('indirim').value = ''; }
     var kisi = (f && f.kisi) || t.kisi;
-    if (kisi) { if (![].some.call($('kisi').options, function (o) { return o.value === kisi; })) $('kisi').insertAdjacentHTML('beforeend', '<option>' + esc(kisi) + '</option>'); $('kisi').value = kisi; }
+    if (kisi) { if (![].some.call($('tkKisi').options, function (o) { return o.value === kisi; })) $('tkKisi').insertAdjacentHTML('beforeend', '<option>' + esc(kisi) + '</option>'); $('tkKisi').value = kisi; }
     sepetCiz(); sonucSifirla();
     $('duzeltKod').textContent = t.kod; $('duzeltBandi').classList.remove('gizli');
     $('musteriDegistir').classList.add('gizli');
