@@ -120,6 +120,11 @@
   .kisi { padding: 10px 0; border-bottom: 1px solid var(--cizgi); display: flex; gap: 8px; align-items: center; }
   .kisi:last-child { border-bottom: 0; }
   .kisi > div { flex: 1; min-width: 0; }
+  #onzSayfalar { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 8px; }
+  #onzSayfalar canvas { display: block; width: 100%; margin: 0 0 10px; background: #fff; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  #onzSayfalar.buyuk canvas { width: 220%; }
+  .bant { background: var(--ana-acik); color: var(--ana); border-radius: 12px; padding: 10px 14px; margin-top: 10px; display: flex; align-items: center; gap: 8px; }
+  .bant div { flex: 1; }
   .anahtarKutusu { font-family: ui-monospace, Menlo, monospace; font-size: 13px; word-break: break-all; background: var(--kart); border-radius: 12px; padding: 12px; margin-top: 8px; }
 </style>
 </head>
@@ -218,10 +223,11 @@
     </div>
 
     <div id="teklifYeniAlani" class="gizli">
+    <div id="duzeltBandi" class="bant gizli"><div>Düzeltiliyor: <b id="duzeltKod"></b><br><span class="kucuk">Teklif kodu aynı kalır, eski PDF çöp kutusuna gider.</span></div><button class="bag" onclick="duzeltVazgec()">Vazgeç</button></div>
     <div class="bolum">Müşteri</div>
     <div id="musteriSecili" class="secili gizli">
       <div><b id="musteriBaslik"></b><span class="kucuk" id="musteriAlt"></span></div>
-      <button class="bag" onclick="musteriTemizle()">Değiştir</button>
+      <button class="bag" id="musteriDegistir" onclick="musteriTemizle()">Değiştir</button>
     </div>
     <div id="musteriAra">
       <div class="ara">
@@ -536,6 +542,8 @@
   <div class="kart" id="tkUrunler"></div>
 
   <button class="pdf" id="tkPdfBtn" onclick="teklifPdfPaylas()">PDF'i paylaş / kaydet</button>
+  <button class="btn ikincil blok gizli" id="tkDuzeltBtn" onclick="teklifDuzeltBasla()">Hatalıysa düzelt</button>
+  <div class="kucuk gizli" id="tkDuzeltNot" style="padding:6px 2px">Yalnızca bugün oluşturulan ve henüz yanıt gelmemiş teklifler düzeltilebilir.</div>
 
   <div class="bolum">Durum</div>
   <div class="kart">
@@ -547,6 +555,18 @@
   <div style="display:flex;gap:10px">
     <button class="btn ikincil blok" id="tkFirsatBtn" onclick="tekliftenFirsata()">Fırsatı aç</button>
     <button class="btn ikincil blok" onclick="tekliftenFirmaya()">Firma kartı</button>
+  </div>
+</div>
+
+<!-- ================= PDF ÖNİZLEME ================= -->
+<div id="onizleme" class="panel gizli" style="z-index:24;padding-bottom:calc(env(safe-area-inset-bottom) + 96px)">
+  <div class="panel-baslik"><button class="bag" onclick="onizlemeKapat()">‹ Düzelt</button><h2>Önizleme</h2></div>
+  <div class="kucuk" id="onzAlt">Bu PDF henüz kaydedilmedi. Yakınlaştırmak için sayfaya dokunun.</div>
+  <div id="onzSayfalar" onclick="this.classList.toggle('buyuk')"></div>
+  <div id="onzMesaj"></div>
+  <div class="alt" style="z-index:25">
+    <button class="btn ikincil" onclick="onizlemeKapat()">Düzelt</button>
+    <button class="btn ana" id="onzKaydet" onclick="onizlemedenKaydet()">Teklifi oluştur</button>
   </div>
 </div>
 
@@ -645,6 +665,7 @@
   function yukle(acik, yazi) { $('yukleniyorYazi').textContent = yazi || 'Yükleniyor…'; $('yukleniyor').classList.toggle('acik', acik); }
   function mesaj(kutu, tur, metin) { $(kutu).innerHTML = metin ? '<div class="mesaj ' + tur + '">' + esc(metin) + '</div>' : ''; }
   function aktifMesajKutusu() {
+    if (!$('onizleme').classList.contains('gizli')) return 'onzMesaj';
     if (!$('lisansDetay').classList.contains('gizli')) return 'lsMesaj';
     if (!$('teklifDetay').classList.contains('gizli')) return 'tkMesaj';
     if (!$('yeniFirma').classList.contains('gizli')) return 'nfMesaj';
@@ -679,7 +700,7 @@
 
   // ================= Eşleştirme =================
   function eslestirmeGoster(hata) {
-    ['uygulama', 'detay', 'yeniFirsat', 'firmaDetay', 'kisiDetay', 'yeniFirma', 'teklifDetay', 'lisansDetay'].forEach(function (id) { $(id).classList.add('gizli'); });
+    ['uygulama', 'detay', 'yeniFirsat', 'firmaDetay', 'kisiDetay', 'yeniFirma', 'teklifDetay', 'lisansDetay', 'onizleme'].forEach(function (id) { $(id).classList.add('gizli'); });
     $('eslestir').classList.remove('gizli');
     mesaj('eslestirMesaj', 'hata', hata || '');
   }
@@ -1425,6 +1446,9 @@
     secenekDoldur('tkDurum', TEKLIF_DURUMLARI, t.durum || 'Teklif Verildi'); $('tkDurum').value = t.durum || 'Teklif Verildi';
     $('tkPdfBtn').classList.toggle('gizli', !t.pdf); $('tkPdfBtn').textContent = "PDF'i paylaş / kaydet";
     $('tkFirsatBtn').classList.toggle('gizli', !t.firsatId || !firsatBul(t.firsatId));
+    var duz = teklifDuzeltilebilir(t);
+    $('tkDuzeltBtn').classList.toggle('gizli', !duz);
+    $('tkDuzeltNot').classList.toggle('gizli', duz || durumGrubu(t.durum) !== 'verildi');
     tkPdf = null; mesaj('tkMesaj');
     $('teklifDetay').classList.remove('gizli'); $('teklifDetay').scrollTop = 0;
   }
@@ -1544,7 +1568,11 @@
     return {
       firsatId: durum.firsat ? durum.firsat.id : '', firma: durum.firma || '', kisi: $('kisi').value, yetkili: $('yetkili').value,
       urunler: durum.sepet.map(function (s) { return { ad: s.ad, adet: s.adet }; }),
-      indirim: ind, kdv: sayi($('kdv').value), teklifKuru: $('teklifKuru').value, formTipi: $('formTipi').value, kendimeGonder: $('kendime').checked
+      indirim: ind, kdv: sayi($('kdv').value), teklifKuru: $('teklifKuru').value, formTipi: $('formTipi').value, kendimeGonder: $('kendime').checked,
+      sabitKod: durum.duzelt ? durum.duzelt.kod : '',
+      // Teklifler > Teklif Verisi sütununa yazılır; düzeltmede form bununla doldurulur
+      form: { urunler: durum.sepet.map(function (s) { return { ad: s.ad, adet: s.adet }; }), indirim: $('indirim').value.trim(), indirimTipi: durum.indirimTipi,
+        kdv: $('kdv').value.trim(), teklifKuru: $('teklifKuru').value, formTipi: $('formTipi').value, kisi: $('kisi').value, yetkili: $('yetkili').value }
     };
   }
   function kontrol() {
@@ -1571,10 +1599,14 @@
       (o.tlKarsilik ? '<div class="toplam"><span>TL karşılık</span><span>' + esc(o.tlKarsilik) + ' ₺</span></div>' : '');
     $('sonuc').classList.remove('gizli');
     if (r.pdfUrl) { $('pdfLink').href = r.pdfUrl; $('pdfLink').classList.remove('gizli'); }
-    if (r.pdfBase64) { sonPdf = { base64: r.pdfBase64, ad: r.pdfAdi }; $('pdfPaylas').classList.remove('gizli'); }
+    if (r.pdfBase64 && !r.onizleme) { sonPdf = { base64: r.pdfBase64, ad: r.pdfAdi }; $('pdfPaylas').classList.remove('gizli'); }
     $('sonuc').scrollIntoView({ behavior: 'smooth' });
   }
-  function hesapla() { if (kontrol()) cagir('hesapla', istek(), 'Hesaplanıyor…', sonucGoster); }
+  function hesapla() {
+    if (!kontrol()) return;
+    var v = istek(); v.onizleme = true;
+    cagir('hesapla', v, 'Önizleme hazırlanıyor…', function (r) { sonucGoster(r); onizlemeAc(r); });
+  }
   // iOS'ta confirm() penceresi site adresini gösterdiği için uygulama içi iki dokunuşlu onay kullanılır.
   var onayBekliyor = false, onayZamanlayici = null;
   function olustur() {
@@ -1583,15 +1615,115 @@
     if (!onayBekliyor) {
       onayBekliyor = true; b.textContent = 'Emin misiniz? Tekrar dokunun';
       clearTimeout(onayZamanlayici);
-      onayZamanlayici = setTimeout(function () { onayBekliyor = false; b.textContent = 'Teklifi oluştur'; }, 4000);
+      onayZamanlayici = setTimeout(function () { onayBekliyor = false; b.textContent = olusturEtiketi(); }, 4000);
       return;
     }
-    onayBekliyor = false; clearTimeout(onayZamanlayici); b.textContent = 'Teklifi oluştur';
-    var gonder = istek();
-    cagir('olustur', gonder, 'Teklif oluşturuluyor…', function (r) {
+    onayBekliyor = false; clearTimeout(onayZamanlayici); b.textContent = olusturEtiketi();
+    olusturGercek();
+  }
+  function olusturEtiketi() { return durum.duzelt ? 'Düzeltmeyi kaydet' : 'Teklifi oluştur'; }
+  function olusturGercek() {
+    var gonder = istek(), dz = durum.duzelt;
+    var islem = dz ? 'teklifDuzelt' : 'olustur', veri = dz ? { satir: dz.satir, kod: dz.kod, teklif: gonder } : gonder;
+    cagir(islem, veri, dz ? 'Teklif düzeltiliyor…' : 'Teklif oluşturuluyor…', function (r) {
+      paneliKapat('onizleme');
       sonucGoster(r); ozetYukle(); V.teklifler = null;   // liste bir sonraki açılışta yenilenir
-      mesaj('teklifMesaj', 'ok', 'Teklif oluşturuldu ve Teklifler sayfasına kaydedildi.' + (gonder.kendimeGonder ? ' PDF e-postanıza gönderildi.' : ''));
+      if (dz) duzeltModuKapat();
+      mesaj('teklifMesaj', 'ok', (dz ? 'Teklif düzeltildi; kod aynı kaldı (' + dz.kod + '), eski PDF çöp kutusuna taşındı.' : 'Teklif oluşturuldu ve Teklifler sayfasına kaydedildi.') +
+        (gonder.kendimeGonder ? ' PDF e-postanıza gönderildi.' : ''));
     });
+  }
+
+  // ================= PDF önizleme (PDF.js, telefonda tüm sayfalar) =================
+  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  var pdfjsYukleniyor = null;
+  function pdfjsYukle() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (!pdfjsYukleniyor) pdfjsYukleniyor = new Promise(function (ok, hata) {
+      var sc = document.createElement('script');
+      sc.src = PDFJS + 'pdf.min.js';
+      sc.integrity = 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e';
+      sc.crossOrigin = 'anonymous';
+      sc.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(window.pdfjsLib); };
+      sc.onerror = function () { pdfjsYukleniyor = null; hata(new Error('PDF görüntüleyici yüklenemedi. İnternet bağlantınızı kontrol edin.')); };
+      document.head.appendChild(sc);
+    });
+    return pdfjsYukleniyor;
+  }
+  function pdfCiz(base64, hedef) {
+    var ikili = atob(base64), dizi = new Uint8Array(ikili.length);
+    for (var i = 0; i < ikili.length; i++) dizi[i] = ikili.charCodeAt(i);
+    var kutu = $(hedef), genislik = (kutu.clientWidth || 360) * 2.2, oran = Math.min(window.devicePixelRatio || 1, 2);
+    return pdfjsYukle().then(function (lib) { return lib.getDocument({ data: dizi }).promise; }).then(function (doc) {
+      kutu.innerHTML = '';
+      var zincir = Promise.resolve();
+      for (var n = 1; n <= doc.numPages; n++) (function (n) {
+        zincir = zincir.then(function () { return doc.getPage(n); }).then(function (sayfa) {
+          var vp = sayfa.getViewport({ scale: genislik / sayfa.getViewport({ scale: 1 }).width * oran });
+          var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; kutu.appendChild(c);
+          return sayfa.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        });
+      })(n);
+      return zincir;
+    });
+  }
+  function onizlemeAc(r) {
+    $('onzSayfalar').classList.remove('buyuk');
+    $('onzSayfalar').innerHTML = '<div class="kucuk" style="padding:12px 0">Sayfalar çiziliyor…</div>';
+    $('onzAlt').textContent = (durum.duzelt ? 'Düzeltme önizlemesi · ' : '') + r.ozet.kod + ' · Bu PDF henüz kaydedilmedi. Yakınlaştırmak için sayfaya dokunun.';
+    $('onzKaydet').textContent = olusturEtiketi();
+    mesaj('onzMesaj');
+    $('onizleme').classList.remove('gizli'); $('onizleme').scrollTop = 0;
+    pdfCiz(r.pdfBase64, 'onzSayfalar').catch(function (e) {
+      $('onzSayfalar').innerHTML = ''; mesaj('onzMesaj', 'hata', (e && e.message) || 'Önizleme gösterilemedi.');
+    });
+  }
+  function onizlemeKapat() { paneliKapat('onizleme'); }
+  function onizlemedenKaydet() { olusturGercek(); }   // önizleme onay yerine geçer
+
+  // ================= Teklif düzeltme (aynı kod, yerinde) =================
+  function teklifDuzeltilebilir(t) {
+    return durumGrubu(t.durum) === 'verildi' && trIso(t.tarih) === bugunIso() &&
+      (V.kullanici.yonetici || t.olusturan === V.kullanici.ad);
+  }
+  function teklifDuzeltBasla() {
+    var t = durum.teklifDetay, f = null;
+    try { f = t.form ? JSON.parse(t.form) : null; } catch (e) { f = null; }
+    paneliKapat('teklifDetay');
+    durum.duzelt = { satir: t.satir, kod: t.kod };
+    durum.teklifMod = 'yeni'; sekme('teklif');
+    if (t.firsatId && firsatBul(t.firsatId)) firsatSec(t.firsatId);
+    else { durum.firsat = null; durum.firma = t.firma; musteriGoster(t.firma, 'Fırsatsız teklif', t.kisi); }
+    var urunler = f ? f.urunler : String(t.urunler || '').split(/\n|,(?=\S)/).map(function (u) { return { ad: u.trim(), adet: 1 }; }).filter(function (u) { return u.ad; });
+    durum.sepet = urunler.map(function (u) {
+      var x = V.urunler.filter(function (y) { return y.ad === u.ad; })[0] || {};
+      return { ad: u.ad, adet: Number(u.adet) || 1, fiyat: x.fiyat || '', kur: x.kur || '', birim: x.birim || '' };
+    });
+    if (f) {
+      $('indirim').value = f.indirim || ''; indirimTipi(f.indirimTipi || 'yuzde');
+      if (f.kdv) $('kdv').value = f.kdv;
+      if (f.teklifKuru) $('teklifKuru').value = f.teklifKuru;
+      if (f.formTipi) $('formTipi').value = f.formTipi;
+      if (f.yetkili && !$('yetkili').disabled) $('yetkili').value = f.yetkili;
+    } else { $('indirim').value = ''; }
+    var kisi = (f && f.kisi) || t.kisi;
+    if (kisi) { if (![].some.call($('kisi').options, function (o) { return o.value === kisi; })) $('kisi').insertAdjacentHTML('beforeend', '<option>' + esc(kisi) + '</option>'); $('kisi').value = kisi; }
+    sepetCiz(); sonucSifirla();
+    $('duzeltKod').textContent = t.kod; $('duzeltBandi').classList.remove('gizli');
+    $('musteriDegistir').classList.add('gizli');
+    $('btnOlustur').textContent = olusturEtiketi();
+    mesaj('teklifMesaj', f ? 'ok' : 'hata', f ? 'Teklif bilgileri forma yüklendi. Hatayı düzeltip "Hesapla" ile önizleyin.' :
+      'Bu teklif eski yöntemle kaydedildiği için adet ve indirim bilgisi yok. Ürün adetlerini ve indirimi kontrol edin.');
+    window.scrollTo(0, 0);
+  }
+  function duzeltModuKapat() {
+    durum.duzelt = null;
+    $('duzeltBandi').classList.add('gizli'); $('musteriDegistir').classList.remove('gizli');
+    $('btnOlustur').textContent = olusturEtiketi();
+  }
+  function duzeltVazgec() {
+    duzeltModuKapat(); durum.sepet = []; sepetCiz(); $('indirim').value = ''; musteriTemizle();
+    mesaj('teklifMesaj'); teklifModu('liste');
   }
 
   // ================= Ürünler =================
