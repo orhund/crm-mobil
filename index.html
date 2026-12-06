@@ -1723,7 +1723,7 @@
       (V.kullanici.yonetici || t.olusturan === V.kullanici.ad);
   }
   // Sürümler: aynı kök koda (…-R1, -R2 hariç) sahip teklifler
-  function kokKod(kod) { return String(kod || '').replace(/-R\d+$/, ''); }
+  function kokKod(kod) { return String(kod || '').replace(/-R\d+$/, '').replace(/-+$/, ''); }
   function surumEtiketi(kod) { var m = String(kod).match(/-R(\d+)$/); return m ? 'R' + m[1] : 'İlk'; }
   function teklifSurumleri(t) {
     var kok = kokKod(t.kod);
